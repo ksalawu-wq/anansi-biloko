@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3 uid="uid://tall_grass_scene"]
+
+[ext_resource type="Script" path="res://scripts/objects/tall_grass.gd" id="1_script"]
+
+[node name="TallGrass" type="Node2D"]
+z_index = 1
+script = ExtResource("1_script")

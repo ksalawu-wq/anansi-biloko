@@ -1,0 +1,77 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/levels/fringe_room_03.gd" id="1_q00ox"]
+[ext_resource type="Texture2D" path="res://assets/art/environment/fringe_tile.svg" id="2_c2isb"]
+[ext_resource type="PackedScene" path="res://scenes/objects/prophet_shrine.tscn" id="3_ocdfr"]
+[ext_resource type="Script" path="res://scripts/objects/prophet_shrine.gd" id="4_hbkb1"]
+[ext_resource type="Script" path="res://scripts/levels/exit_trigger.gd" id="5_skxqf"]
+[ext_resource type="PackedScene" path="res://scenes/objects/firefly_pool.tscn" id="6_firefly"]
+
+[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_fcpkr"]
+texture = ExtResource("2_c2isb")
+texture_region_size = Vector2i(32, 32)
+0:0/0 = 0
+0:0/0/physics_layer_0/polygon_0/points = PackedVector2Array(-16, -16, 16, -16, 16, 16, -16, 16)
+
+[sub_resource type="TileSet" id="TileSet_u85hl"]
+tile_size = Vector2i(32, 32)
+physics_layer_0/collision_layer = 1
+physics_layer_0/collision_mask = 0
+sources/0 = SubResource("TileSetAtlasSource_fcpkr")
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_cv3ov"]
+size = Vector2(64, 128)
+
+[sub_resource type="Gradient" id="Gradient_exit_light"]
+offsets = PackedFloat32Array(0, 1)
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_exit_light"]
+gradient = SubResource("Gradient_exit_light")
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+width = 128
+height = 128
+
+[node name="FringeRoom03" type="Node2D" unique_id=514017557]
+script = ExtResource("1_q00ox")
+
+[node name="TileMap" type="TileMap" parent="." unique_id=2115995404]
+tile_set = SubResource("TileSet_u85hl")
+format = 2
+layer_0/tile_data = PackedInt32Array(0, 0, 0, 65536, 0, 0, 131072, 0, 0, 196608, 0, 0, 262144, 0, 0, 327680, 0, 0, 393216, 0, 0, 458752, 0, 0, 524288, 0, 0, 589824, 0, 0, 655360, 0, 0, 720896, 0, 0, 786432, 0, 0, 851968, 0, 0, 917504, 0, 0, 983040, 0, 0, 1048576, 0, 0, 1114112, 0, 0, 1179648, 0, 0, 1245184, 0, 0, 1310720, 0, 0, 1376256, 0, 0, 1179649, 0, 0, 1245185, 0, 0, 1310721, 0, 0, 1376257, 0, 0, 1179650, 0, 0, 1245186, 0, 0, 1310722, 0, 0, 1376258, 0, 0, 1179651, 0, 0, 1245187, 0, 0, 1310723, 0, 0, 1376259, 0, 0, 1179652, 0, 0, 1245188, 0, 0, 1310724, 0, 0, 1376260, 0, 0, 1179653, 0, 0, 1245189, 0, 0, 1310725, 0, 0, 1376261, 0, 0, 1179654, 0, 0, 1245190, 0, 0, 1310726, 0, 0, 1376262, 0, 0, 1179655, 0, 0, 1245191, 0, 0, 1310727, 0, 0, 1376263, 0, 0, 1179656, 0, 0, 1245192, 0, 0, 1310728, 0, 0, 1376264, 0, 0, 1179657, 0, 0, 1245193, 0, 0, 1310729, 0, 0, 1376265, 0, 0, 1179658, 0, 0, 1245194, 0, 0, 1310730, 0, 0, 1376266, 0, 0, 1179659, 0, 0, 1245195, 0, 0, 1310731, 0, 0, 1376267, 0, 0, 1179660, 0, 0, 1245196, 0, 0, 1310732, 0, 0, 1376268, 0, 0, 1179661, 0, 0, 1245197, 0, 0, 1310733, 0, 0, 1376269, 0, 0, 1179662, 0, 0, 1245198, 0, 0, 1310734, 0, 0, 1376270, 0, 0, 1179663, 0, 0, 1245199, 0, 0, 1310735, 0, 0, 1376271, 0, 0, 1179664, 0, 0, 1245200, 0, 0, 1310736, 0, 0, 1376272, 0, 0, 1179665, 0, 0, 1245201, 0, 0, 1310737, 0, 0, 1376273, 0, 0, 1179666, 0, 0, 1245202, 0, 0, 1310738, 0, 0, 1376274, 0, 0, 1179667, 0, 0, 1245203, 0, 0, 1310739, 0, 0, 1376275, 0, 0, 1179668, 0, 0, 1245204, 0, 0, 1310740, 0, 0, 1376276, 0, 0, 1179669, 0, 0, 1245205, 0, 0, 1310741, 0, 0, 1376277, 0, 0, 1179670, 0, 0, 1245206, 0, 0, 1310742, 0, 0, 1376278, 0, 0, 1179671, 0, 0, 1245207, 0, 0, 1310743, 0, 0, 1376279, 0, 0, 1179672, 0, 0, 1245208, 0, 0, 1310744, 0, 0, 1376280, 0, 0, 1179673, 0, 0, 1245209, 0, 0, 1310745, 0, 0, 1376281, 0, 0, 1179674, 0, 0, 1245210, 0, 0, 1310746, 0, 0, 1376282, 0, 0, 1179675, 0, 0, 1245211, 0, 0, 1310747, 0, 0, 1376283, 0, 0, 1179676, 0, 0, 1245212, 0, 0, 1310748, 0, 0, 1376284, 0, 0, 1179677, 0, 0, 1245213, 0, 0, 1310749, 0, 0, 1376285, 0, 0, 1179678, 0, 0, 1245214, 0, 0, 1310750, 0, 0, 1376286, 0, 0, 1179679, 0, 0, 1245215, 0, 0, 1310751, 0, 0, 1376287, 0, 0, 1179680, 0, 0, 1245216, 0, 0, 1310752, 0, 0, 1376288, 0, 0, 1179681, 0, 0, 1245217, 0, 0, 1310753, 0, 0, 1376289, 0, 0, 1179682, 0, 0, 1245218, 0, 0, 1310754, 0, 0, 1376290, 0, 0, 1179683, 0, 0, 1245219, 0, 0, 1310755, 0, 0, 1376291, 0, 0, 1179684, 0, 0, 1245220, 0, 0, 1310756, 0, 0, 1376292, 0, 0, 1179685, 0, 0, 1245221, 0, 0, 1310757, 0, 0, 1376293, 0, 0, 1179686, 0, 0, 1245222, 0, 0, 1310758, 0, 0, 1376294, 0, 0, 1179687, 0, 0, 1245223, 0, 0, 1310759, 0, 0, 1376295, 0, 0, 1179688, 0, 0, 1245224, 0, 0, 1310760, 0, 0, 1376296, 0, 0, 1179689, 0, 0, 1245225, 0, 0, 1310761, 0, 0, 1376297, 0, 0, 1179690, 0, 0, 1245226, 0, 0, 1310762, 0, 0, 1376298, 0, 0, 1179691, 0, 0, 1245227, 0, 0, 1310763, 0, 0, 1376299, 0, 0, 1179692, 0, 0, 1245228, 0, 0, 1310764, 0, 0, 1376300, 0, 0, 1179693, 0, 0, 1245229, 0, 0, 1310765, 0, 0, 1376301, 0, 0, 1179694, 0, 0, 1245230, 0, 0, 1310766, 0, 0, 1376302, 0, 0, 46, 0, 0, 65582, 0, 0, 131118, 0, 0, 196654, 0, 0, 262190, 0, 0, 327726, 0, 0, 393262, 0, 0, 458798, 0, 0, 524334, 0, 0, 589870, 0, 0, 655406, 0, 0, 720942, 0, 0, 786478, 0, 0, 852014, 0, 0, 917550, 0, 0, 983086, 0, 0, 1048622, 0, 0, 1114158, 0, 0)
+
+[node name="PlayerSpawn" type="Marker2D" parent="." unique_id=297830639]
+position = Vector2(96, 544)
+
+[node name="FireflyPool1" parent="." instance=ExtResource("6_firefly")]
+position = Vector2(200, 528)
+
+[node name="FireflyPool2" parent="." instance=ExtResource("6_firefly")]
+position = Vector2(500, 544)
+
+[node name="FireflyPool3" parent="." instance=ExtResource("6_firefly")]
+position = Vector2(900, 528)
+
+[node name="ProphetShrine" type="Area2D" parent="." unique_id=146481239 instance=ExtResource("3_ocdfr")]
+position = Vector2(720, 528)
+collision_layer = 0
+script = ExtResource("4_hbkb1")
+
+[node name="ExitTrigger" type="Area2D" parent="." unique_id=803039273]
+position = Vector2(1380, 512)
+collision_layer = 0
+script = ExtResource("5_skxqf")
+target_scene_path = "res://scenes/levels/fringe_of_whispers/fringe_room_04.tscn"
+is_active = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ExitTrigger" unique_id=1909443255]
+shape = SubResource("RectangleShape2D_cv3ov")
+
+[node name="PointLight2D" type="PointLight2D" parent="ExitTrigger" unique_id=2062543115]
+enabled = false
+color = Color(0.788235, 0.588235, 0.172549, 1)
+energy = 1.5
+texture = SubResource("GradientTexture2D_exit_light")
+texture_scale = 2.0
+

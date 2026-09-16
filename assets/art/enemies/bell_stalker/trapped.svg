@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="barkGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4A3221" />
+      <stop offset="100%" stop-color="#24170E" />
+    </linearGradient>
+    <linearGradient id="silkGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E0F7FA" />
+      <stop offset="100%" stop-color="#80DEEA" />
+    </linearGradient>
+  </defs>
+
+  <!-- Shadow -->
+  <ellipse cx="32" cy="58" rx="16" ry="4" fill="#000000" opacity="0.3"/>
+
+  <!-- Slumped Body -->
+  <path d="M18,44 Q24,34 36,36 Q48,36 46,48 Q34,54 18,44 Z" fill="url(#barkGrad)"/>
+  <circle cx="42" cy="38" r="8" fill="url(#barkGrad)"/>
+
+  <!-- Legs Tucked In -->
+  <path d="M22,48 L20,56" stroke="#25170E" stroke-width="4" stroke-linecap="round"/>
+  <path d="M40,48 L42,56" stroke="#25170E" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- Muffled Bell -->
+  <path d="M34,42 L40,42 L41,48 L33,48 Z" fill="#785016"/>
+
+  <!-- Dim/Stunned Eyes -->
+  <circle cx="45" cy="36" r="2" fill="#9E8120"/>
+
+  <!-- Entangling Spider Silk Strands (Cocoon Webbing) -->
+  <path d="M12,38 Q32,32 52,42" stroke="url(#silkGlow)" stroke-width="2.5" fill="none"/>
+  <path d="M14,48 Q34,40 50,34" stroke="url(#silkGlow)" stroke-width="2.5" fill="none"/>
+  <path d="M22,28 Q36,46 44,54" stroke="url(#silkGlow)" stroke-width="2" fill="none"/>
+  <path d="M42,26 Q30,44 24,56" stroke="url(#silkGlow)" stroke-width="2" fill="none"/>
+  <ellipse cx="34" cy="42" rx="18" ry="12" stroke="#FFFFFF" stroke-width="1.5" stroke-dasharray="6,4" fill="none" opacity="0.8"/>
+</svg>

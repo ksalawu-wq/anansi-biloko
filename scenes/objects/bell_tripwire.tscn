@@ -1,0 +1,36 @@
+[gd_scene load_steps=3 format=3 uid="uid://bell_tripwire_scene"]
+
+[ext_resource type="Script" path="res://scripts/objects/bell_tripwire.gd" id="1_script"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_wire"]
+size = Vector2(80, 8)
+
+[node name="BellTripwire" type="Area2D"]
+collision_layer = 0
+collision_mask = 1
+monitorable = false
+script = ExtResource("1_script")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_wire")
+
+[node name="WireVisual" type="ColorRect" parent="."]
+offset_left = -40.0
+offset_top = -2.0
+offset_right = 40.0
+offset_bottom = 2.0
+color = Color(0.549, 0.416, 0.247, 1)
+
+[node name="BellLeft" type="ColorRect" parent="."]
+offset_left = -40.0
+offset_top = 0.0
+offset_right = -32.0
+offset_bottom = 12.0
+color = Color(0.549, 0.416, 0.247, 1)
+
+[node name="BellRight" type="ColorRect" parent="."]
+offset_left = 32.0
+offset_top = 0.0
+offset_right = 40.0
+offset_bottom = 12.0
+color = Color(0.549, 0.416, 0.247, 1)

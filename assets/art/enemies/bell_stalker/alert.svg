@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="barkGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6B4830" />
+      <stop offset="100%" stop-color="#332115" />
+    </linearGradient>
+    <linearGradient id="bellBronze" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFD54F" />
+      <stop offset="100%" stop-color="#B27415" />
+    </linearGradient>
+    <filter id="eyeGlow" x="-50%" y="-50%" width="200%" height="200%">
+      <feDropShadow dx="0" dy="0" stdDeviation="3" flood-color="#FFEB3B" flood-opacity="1.0"/>
+    </filter>
+  </defs>
+
+  <!-- Shadow -->
+  <ellipse cx="32" cy="58" rx="18" ry="4" fill="#000000" opacity="0.3"/>
+
+  <!-- Tense Legs -->
+  <path d="M16,42 L12,56" stroke="#25170E" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M44,42 L42,56" stroke="#25170E" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M26,44 L24,58" stroke="#3D291B" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M38,44 L40,58" stroke="#3D291B" stroke-width="4.5" stroke-linecap="round"/>
+
+  <!-- Body raised -->
+  <path d="M16,36 Q22,20 34,22 Q46,24 44,40 Q32,48 16,36 Z" fill="url(#barkGrad)"/>
+
+  <!-- Head Raised & Horns Stiff -->
+  <path d="M34,16 L42,4 Q46,10 40,18 Z" fill="#3D291B"/>
+  <circle cx="40" cy="20" r="10" fill="url(#barkGrad)"/>
+
+  <!-- Bell Shaking / Sound Wave Rings -->
+  <path d="M36,28 L44,28 L47,38 L33,38 Z" fill="url(#bellBronze)"/>
+  <circle cx="40" cy="39" r="2.5" fill="#FFF59D"/>
+  <path d="M28,34 Q24,38 28,42" stroke="#FFD54F" stroke-width="1.5" fill="none" opacity="0.8"/>
+  <path d="M52,34 Q56,38 52,42" stroke="#FFD54F" stroke-width="1.5" fill="none" opacity="0.8"/>
+
+  <!-- Glowing Yellow Eyes -->
+  <circle cx="45" cy="18" r="4.5" fill="#FFEE58" filter="url(#eyeGlow)"/>
+  <circle cx="45" cy="18" r="2.5" fill="#FFFFFF"/>
+</svg>

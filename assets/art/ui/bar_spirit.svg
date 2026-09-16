@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 24" width="200" height="24">
+  <defs>
+    <linearGradient id="spiritGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00A896" />
+      <stop offset="50%" stop-color="#02C39A" />
+      <stop offset="100%" stop-color="#48CAE4" />
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="194" height="18" rx="3" ry="3" fill="url(#spiritGrad)"/>
+  <!-- Subtle highlight line -->
+  <line x1="6" y1="6" x2="194" y2="6" stroke="#E0FAFF" stroke-width="1.5" stroke-linecap="round" opacity="0.6"/>
+</svg>

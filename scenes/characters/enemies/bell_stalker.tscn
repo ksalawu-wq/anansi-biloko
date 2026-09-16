@@ -1,0 +1,75 @@
+[gd_scene load_steps=9 format=3 uid="uid://bell_stalker_scene"]
+
+[ext_resource type="Script" path="res://scripts/characters/enemies/bell_stalker.gd" id="1_script"]
+[ext_resource type="Texture2D" uid="uid://wwktp1w803r8" path="res://assets/art/enemies/bell_stalker/patrol.svg" id="2_patrol"]
+[ext_resource type="Texture2D" uid="uid://cavm8vgppucly" path="res://assets/art/enemies/bell_stalker/alert.svg" id="3_alert"]
+[ext_resource type="Texture2D" uid="uid://cbxmjt1wpijg" path="res://assets/art/enemies/bell_stalker/charge.svg" id="4_charge"]
+[ext_resource type="Texture2D" uid="uid://bqinpkd7x8m4p" path="res://assets/art/enemies/bell_stalker/trapped.svg" id="5_trapped"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_bell_stalker"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("2_patrol")
+}],
+"loop": true,
+"name": &"patrol",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("3_alert")
+}],
+"loop": true,
+"name": &"alert",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("4_charge")
+}],
+"loop": true,
+"name": &"charge",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("5_trapped")
+}],
+"loop": true,
+"name": &"trapped",
+"speed": 5.0
+}]
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_body"]
+radius = 16.0
+height = 42.0
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_hearing"]
+radius = 200.0
+
+[node name="BellStalker" type="CharacterBody2D" groups=["enemies"]]
+collision_layer = 5
+collision_mask = 1
+script = ExtResource("1_script")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+position = Vector2(0, -22)
+sprite_frames = SubResource("SpriteFrames_bell_stalker")
+animation = &"patrol"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -21)
+shape = SubResource("CapsuleShape2D_body")
+
+[node name="HearingRadius" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 1
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HearingRadius"]
+shape = SubResource("CircleShape2D_hearing")
+
+[node name="EdgeRayCast" type="RayCast2D" parent="."]
+position = Vector2(18, -4)
+target_position = Vector2(0, 30)

@@ -1,0 +1,202 @@
+[gd_scene format=3 uid="uid://c7sbooi2s8qs0"]
+
+[ext_resource type="PackedScene" path="res://scenes/characters/anansi.tscn" id="1_anansi"]
+[ext_resource type="Script" uid="uid://ckhbqvp5anpwe" path="res://scripts/objects/test_dummy.gd" id="2_nyffg"]
+[ext_resource type="Script" uid="uid://dxoxdwvdco78f" path="res://scripts/objects/hidden_secret.gd" id="3_d4y46"]
+
+[sub_resource type="RectangleShape2D" id="shape_floor_left"]
+size = Vector2(1100, 40)
+
+[sub_resource type="RectangleShape2D" id="shape_floor_right"]
+size = Vector2(1150, 40)
+
+[sub_resource type="RectangleShape2D" id="shape_stair_1"]
+size = Vector2(200, 20)
+
+[sub_resource type="RectangleShape2D" id="shape_stair_2"]
+size = Vector2(200, 20)
+
+[sub_resource type="RectangleShape2D" id="shape_stair_3"]
+size = Vector2(200, 20)
+
+[sub_resource type="RectangleShape2D" id="shape_wall_left"]
+size = Vector2(40, 500)
+
+[sub_resource type="RectangleShape2D" id="shape_wall_right"]
+size = Vector2(40, 500)
+
+[sub_resource type="RectangleShape2D" id="shape_ceiling"]
+size = Vector2(440, 30)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_jpyye"]
+
+[node name="TestGym" type="Node2D" unique_id=380569599]
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=1322161551]
+position = Vector2(1250, -300)
+zoom = Vector2(0.75, 0.75)
+
+[node name="PlayerSpawn" type="Marker2D" parent="." unique_id=775668977]
+position = Vector2(100, -40)
+
+[node name="Player" parent="." unique_id=1634640455 groups=["player"] instance=ExtResource("1_anansi")]
+position = Vector2(100, -40)
+
+[node name="Geometry" type="Node2D" parent="." unique_id=1681493587]
+
+[node name="FloorLeft" type="StaticBody2D" parent="Geometry" unique_id=149619006]
+position = Vector2(550, 0)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/FloorLeft" unique_id=1087159727]
+shape = SubResource("shape_floor_left")
+
+[node name="ColorRect" type="ColorRect" parent="Geometry/FloorLeft" unique_id=1829819405]
+offset_left = -550.0
+offset_top = -20.0
+offset_right = 550.0
+offset_bottom = 20.0
+color = Color(0.45, 0.45, 0.47, 1)
+
+[node name="FloorRight" type="StaticBody2D" parent="Geometry" unique_id=1569071019]
+position = Vector2(1925, 0)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/FloorRight" unique_id=1999281546]
+shape = SubResource("shape_floor_right")
+
+[node name="ColorRect" type="ColorRect" parent="Geometry/FloorRight" unique_id=125983104]
+offset_left = -575.0
+offset_top = -20.0
+offset_right = 575.0
+offset_bottom = 20.0
+color = Color(0.45, 0.45, 0.47, 1)
+
+[node name="Stair1" type="StaticBody2D" parent="Geometry" unique_id=975684294]
+position = Vector2(1700, -120)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/Stair1" unique_id=1876187327]
+shape = SubResource("shape_stair_1")
+
+[node name="ColorRect" type="ColorRect" parent="Geometry/Stair1" unique_id=897957812]
+offset_left = -100.0
+offset_top = -10.0
+offset_right = 100.0
+offset_bottom = 10.0
+color = Color(0.38, 0.4, 0.43, 1)
+
+[node name="Stair2" type="StaticBody2D" parent="Geometry" unique_id=1012432003]
+position = Vector2(1950, -220)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/Stair2" unique_id=4859295]
+shape = SubResource("shape_stair_2")
+
+[node name="ColorRect" type="ColorRect" parent="Geometry/Stair2" unique_id=1668783791]
+offset_left = -100.0
+offset_top = -10.0
+offset_right = 100.0
+offset_bottom = 10.0
+color = Color(0.38, 0.4, 0.43, 1)
+
+[node name="Stair3" type="StaticBody2D" parent="Geometry" unique_id=1603294166]
+position = Vector2(2200, -320)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/Stair3" unique_id=301345104]
+shape = SubResource("shape_stair_3")
+
+[node name="ColorRect" type="ColorRect" parent="Geometry/Stair3" unique_id=619830404]
+offset_left = -100.0
+offset_top = -10.0
+offset_right = 100.0
+offset_bottom = 10.0
+color = Color(0.38, 0.4, 0.43, 1)
+
+[node name="WallLeft" type="StaticBody2D" parent="Geometry" unique_id=2093780290]
+position = Vector2(400, -270)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/WallLeft" unique_id=1193244452]
+shape = SubResource("shape_wall_left")
+
+[node name="ColorRect" type="ColorRect" parent="Geometry/WallLeft" unique_id=1611123821]
+offset_left = -20.0
+offset_top = -250.0
+offset_right = 20.0
+offset_bottom = 250.0
+color = Color(0.35, 0.37, 0.42, 1)
+
+[node name="WallRight" type="StaticBody2D" parent="Geometry" unique_id=188294676]
+position = Vector2(840, -270)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/WallRight" unique_id=113619127]
+shape = SubResource("shape_wall_right")
+
+[node name="ColorRect" type="ColorRect" parent="Geometry/WallRight" unique_id=905032431]
+offset_left = -20.0
+offset_top = -250.0
+offset_right = 20.0
+offset_bottom = 250.0
+color = Color(0.35, 0.37, 0.42, 1)
+
+[node name="CeilingOverhang" type="StaticBody2D" parent="Geometry" unique_id=1971883673]
+position = Vector2(620, -535)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Geometry/CeilingOverhang" unique_id=979885678]
+shape = SubResource("shape_ceiling")
+
+[node name="ColorRect" type="ColorRect" parent="Geometry/CeilingOverhang" unique_id=637141325]
+offset_left = -220.0
+offset_top = -15.0
+offset_right = 220.0
+offset_bottom = 15.0
+color = Color(0.32, 0.34, 0.38, 1)
+
+[node name="Labels" type="Node2D" parent="." unique_id=1399184107]
+
+[node name="LabelSpawn" type="Label" parent="Labels" unique_id=1283976994]
+offset_left = 50.0
+offset_top = -80.0
+offset_right = 250.0
+offset_bottom = -55.0
+text = "← SPAWN"
+
+[node name="LabelWallCrawl" type="Label" parent="Labels" unique_id=1286072242]
+offset_left = 530.0
+offset_top = -570.0
+offset_right = 740.0
+offset_bottom = -545.0
+text = "WALL CRAWL"
+horizontal_alignment = 1
+
+[node name="LabelChasm" type="Label" parent="Labels" unique_id=1139417019]
+offset_left = 1125.0
+offset_top = -60.0
+offset_right = 1325.0
+offset_bottom = -35.0
+text = "DASH CHASM"
+horizontal_alignment = 1
+
+[node name="LabelStairs" type="Label" parent="Labels" unique_id=1915341789]
+offset_left = 1850.0
+offset_top = -360.0
+offset_right = 2100.0
+offset_bottom = -335.0
+text = "STAIR LEDGES"
+horizontal_alignment = 1
+
+[node name="TestDummy" type="Area2D" parent="." unique_id=574801195]
+script = ExtResource("2_nyffg")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="TestDummy" unique_id=56299055]
+position = Vector2(1694, -186)
+shape = SubResource("RectangleShape2D_jpyye")
+
+[node name="ColorRect" type="ColorRect" parent="TestDummy/CollisionShape2D" unique_id=1537714680]
+offset_right = 40.0
+offset_bottom = 40.0
+color = Color(0.83854187, 0.57468146, 0.9472768, 1)
+
+[node name="HiddenSecret" type="ColorRect" parent="." unique_id=916199392 groups=["player"]]
+offset_left = 1728.0
+offset_top = -238.0
+offset_right = 1792.0
+offset_bottom = -174.0
+color = Color(0.6561404, 0.9966461, 0.89251554, 1)
+script = ExtResource("3_d4y46")

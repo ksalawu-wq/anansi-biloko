@@ -1,0 +1,119 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/objects/prophet_shrine.gd" id="1_script"]
+
+[sub_resource type="RectangleShape2D" id="shape_shrine"]
+size = Vector2(96, 120)
+
+[node name="ProphetShrine" type="Area2D"]
+collision_layer = 0
+collision_mask = 1
+script = ExtResource("1_script")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -10)
+shape = SubResource("shape_shrine")
+
+[node name="Visuals" type="Node2D" parent="."]
+
+[node name="PillarBase" type="ColorRect" parent="Visuals"]
+offset_left = -32.0
+offset_top = -48.0
+offset_right = 32.0
+offset_bottom = 48.0
+color = Color(0.24, 0.19, 0.15, 1)
+
+[node name="PillarTrimTop" type="ColorRect" parent="Visuals"]
+offset_left = -26.0
+offset_top = -42.0
+offset_right = 26.0
+offset_bottom = -36.0
+color = Color(0.788235, 0.588235, 0.172549, 1)
+
+[node name="PillarRune" type="ColorRect" parent="Visuals"]
+offset_left = -10.0
+offset_top = -10.0
+offset_right = 10.0
+offset_bottom = 10.0
+color = Color(0.788235, 0.588235, 0.172549, 1)
+
+[node name="PillarTrimBottom" type="ColorRect" parent="Visuals"]
+offset_left = -26.0
+offset_top = 36.0
+offset_right = 26.0
+offset_bottom = 42.0
+color = Color(0.788235, 0.588235, 0.172549, 1)
+
+[node name="ProverbLabel" type="Label" parent="."]
+offset_left = -240.0
+offset_top = -96.0
+offset_right = 240.0
+offset_bottom = -60.0
+text = "The spider who owns the story owns the world."
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ShrinePopup" type="CanvasLayer" parent="."]
+layer = 15
+visible = false
+
+[node name="Dimmer" type="ColorRect" parent="ShrinePopup"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.05, 0.08, 0.8)
+
+[node name="Panel" type="PanelContainer" parent="ShrinePopup/Dimmer"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -340.0
+offset_top = -180.0
+offset_right = 340.0
+offset_bottom = 180.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="ShrinePopup/Dimmer/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Title" type="Label" parent="ShrinePopup/Dimmer/Panel/VBoxContainer"]
+layout_mode = 2
+text = "~ PROVERB SHRINE ~"
+horizontal_alignment = 1
+
+[node name="ProverbText" type="Label" parent="ShrinePopup/Dimmer/Panel/VBoxContainer"]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+text = "\"The spider who owns the story owns the world.\""
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="HSeparator" type="HSeparator" parent="ShrinePopup/Dimmer/Panel/VBoxContainer"]
+layout_mode = 2
+
+[node name="ChoicesContainer" type="VBoxContainer" parent="ShrinePopup/Dimmer/Panel/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="BtnClaim" type="Button" parent="ShrinePopup/Dimmer/Panel/VBoxContainer/ChoicesContainer"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "[Claim it proudly] (+1 Heart Mask)"
+
+[node name="BtnTake" type="Button" parent="ShrinePopup/Dimmer/Panel/VBoxContainer/ChoicesContainer"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "[Take it quietly] (+1.0 Spirit Regen/s)"
+
+[node name="BtnShare" type="Button" parent="ShrinePopup/Dimmer/Panel/VBoxContainer/ChoicesContainer"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "[Share it wisely] (+10 Max Spirit)"

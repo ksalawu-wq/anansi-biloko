@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="barkGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#734B2F" />
+      <stop offset="100%" stop-color="#3A2315" />
+    </linearGradient>
+    <linearGradient id="bellBronze" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFE082" />
+      <stop offset="100%" stop-color="#C78A1B" />
+    </linearGradient>
+    <filter id="chargeGlow" x="-50%" y="-50%" width="200%" height="200%">
+      <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#FFD600" flood-opacity="1.0"/>
+    </filter>
+  </defs>
+
+  <!-- Speed / Motion Lines -->
+  <line x1="4" y1="36" x2="18" y2="36" stroke="#C78A1B" stroke-width="2" stroke-dasharray="4,3" opacity="0.6"/>
+  <line x1="2" y1="44" x2="14" y2="44" stroke="#8C5819" stroke-width="2" stroke-dasharray="3,2" opacity="0.5"/>
+
+  <!-- Low Slung Charging Body -->
+  <path d="M12,46 Q24,32 42,32 Q54,34 50,48 Q34,54 12,46 Z" fill="url(#barkGrad)"/>
+
+  <!-- Legs Sprinting -->
+  <path d="M16,48 L8,56" stroke="#25170E" stroke-width="5" stroke-linecap="round"/>
+  <path d="M30,48 L22,58" stroke="#3D291B" stroke-width="5" stroke-linecap="round"/>
+  <path d="M46,46 L58,54" stroke="#3D291B" stroke-width="5" stroke-linecap="round"/>
+
+  <!-- Head Lunging Forward -->
+  <circle cx="50" cy="30" r="10" fill="url(#barkGrad)"/>
+  <path d="M48,22 L62,18 L54,26 Z" fill="#2D1E14"/>
+
+  <!-- Bell Swung Back -->
+  <path d="M32,38 L40,36 L43,45 L35,47 Z" fill="url(#bellBronze)"/>
+  <circle cx="39" cy="48" r="2.5" fill="#FFF59D"/>
+
+  <!-- Blazing Yellow Eyes -->
+  <circle cx="55" cy="28" r="4.5" fill="#FFEB3B" filter="url(#chargeGlow)"/>
+  <circle cx="55" cy="28" r="2.5" fill="#FFFFFF"/>
+</svg>

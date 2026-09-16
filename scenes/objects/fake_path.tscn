@@ -1,0 +1,34 @@
+[gd_scene load_steps=4 format=3 uid="uid://fake_path_scene"]
+
+[ext_resource type="Script" path="res://scripts/objects/fake_path.gd" id="1_script"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
+size = Vector2(96, 16)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_landing"]
+size = Vector2(96, 4)
+
+[node name="FakePath" type="StaticBody2D"]
+collision_layer = 1
+collision_mask = 0
+script = ExtResource("1_script")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_body")
+
+[node name="PathVisual" type="ColorRect" parent="."]
+offset_left = -48.0
+offset_top = -8.0
+offset_right = 48.0
+offset_bottom = 8.0
+color = Color(0.29, 0.227, 0.149, 1)
+modulate = Color(0.8, 0.85, 1.0, 0.75)
+
+[node name="LandingDetector" type="Area2D" parent="."]
+position = Vector2(0, -10)
+collision_layer = 0
+collision_mask = 1
+monitorable = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="LandingDetector"]
+shape = SubResource("RectangleShape2D_landing")

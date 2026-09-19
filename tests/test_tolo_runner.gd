@@ -7,10 +7,15 @@ extends Node
 ## the copies, the damage split that makes only the real Tolo hurtable, the
 ## stagger, and the defeat that takes the echoes with it.
 ##
-## Timing is stepped by hand — _tick_mimic_delay()/_tick_web_sense() are called
-## directly rather than slept through, the same way test_bell_stalker_runner.gd
-## drives _process_alert(). Only the snare uses real time, because apply_snare()
-## owns a SceneTreeTimer.
+## Also covers P2-23, the charge: the one player state Tolo cannot mimic, the
+## target it locks, the #7A2E24 wind-up every copy wears, the wall that spends
+## it, and the single mask a landed one costs.
+##
+## Timing is stepped by hand — _tick_mimic_delay()/_tick_web_sense()/
+## _tick_telegraph() are called directly rather than slept through, the same way
+## test_bell_stalker_runner.gd drives _process_alert(). Two things still run on
+## real time, because they own real-time machinery: apply_snare()'s
+## SceneTreeTimer, and the wind-up glow's Tween.
 
 const TOLO_SCENE := "res://scenes/characters/enemies/tolo.tscn"
 const COPY_SCENE := "res://scenes/characters/enemies/tolo_copy.tscn"
@@ -25,6 +30,19 @@ const COPY_TINT := Color(0.49, 0.62, 0.69, 0.6)
 ## AnansiSpider's HitboxArea collides on mask 4, so the damage volumes must be
 ## on layer 3 for a Silk Bite to find them at all.
 const HITBOX_LAYER := 4
+
+## #7A2E24 — the charge warning glow (GDD §6).
+const TELEGRAPH_COLOR := Color(0.478431, 0.180392, 0.141176)
+
+## Charge arena. Tolo charges leftwards from CHARGE_START_X at the player's
+## dashing position; WALL_X then drops a real wall between the two so the charge
+## has to be spent on it rather than simply arriving.
+const CHARGE_START_X := 400.0
+const CHARGE_TARGET_X := 100.0
+const WALL_X := 300.0
+## Second charge, on clear ground well clear of that wall, for the contact test.
+const CONTACT_START_X := 900.0
+const CONTACT_PLAYER_X := 970.0
 
 const ML: float = 0.05 # slack for float comparisons
 
@@ -228,6 +246,175 @@ func _ready() -> void:
 		assert(copy.scene_file_path == COPY_SCENE,
 			"Fallback copy should come from %s, got %s" % [COPY_SCENE, copy.scene_file_path])
 	print("✔ A cleared copy_scene falls back to tolo_copy.tscn — 2 copies still spawn")
+
+	# Every Tolo added so far is a listener on the player's signals, so clear the
+	# field: one live boss, one set of assertions about it.
+	fallback_tolo.queue_free()
+	await get_tree().process_frame
+
+	# ── 13. The charge's hardware ────────────────────────────
+	var charger: Tolo = tolo_scene.instantiate() as Tolo
+	assert(charger != null, "Failed to instantiate the charge-test Tolo")
+	charger.name = "ChargingTolo"
+	charger.position = Vector2(CHARGE_START_X, 0.0)
+	add_child(charger)
+	await get_tree().process_frame
+
+	var charge_light: PointLight2D = charger.get_node_or_null("ChargeLight") as PointLight2D
+	assert(charge_light != null, "Tolo is missing his ChargeLight — the wind-up would be invisible")
+	assert(charge_light.color.is_equal_approx(TELEGRAPH_COLOR),
+		"The charge glow should be #7A2E24, got %s" % str(charge_light.color))
+	assert(not charge_light.enabled, "The charge glow must start dark")
+	assert(is_zero_approx(charge_light.energy), "The charge glow must start at 0 energy")
+
+	var charge_hit: Area2D = charger.get_node_or_null("ChargeHitBox") as Area2D
+	assert(charge_hit != null, "Tolo is missing his ChargeHitBox — a charge could never land")
+	# The same trap the HurtBox had to dodge: anything on layer 3 is a Silk Bite
+	# target, so a listening box that sat there would take bites for Tolo.
+	assert((charge_hit.collision_layer & HITBOX_LAYER) == 0,
+		"ChargeHitBox must stay off layer 3, or Silk Bite would find it as a second target")
+	assert((charge_hit.collision_mask & 1) != 0,
+		"ChargeHitBox needs the player's layer (1) in its mask to see Anansi")
+	assert(charge_hit.monitoring, "ChargeHitBox must be monitoring to catch the player")
+	assert(charger.telegraph_duration > 0.0, "telegraph_duration must be positive")
+	print("✔ ChargeLight #7A2E24 dark at 0 energy; ChargeHitBox listens on layer 1 only")
+
+	# ── 14. A player DASH is the one state Tolo cannot mimic ─
+	# Park Anansi somewhere specific and dash from there: the charge locks the
+	# ground he left, not the ground he is standing on when it lands.
+	player.global_position = Vector2(CHARGE_TARGET_X, 0.0)
+	var locked_target: Vector2 = player.global_position
+	player.state_changed.emit(AnansiSpider.State.IDLE, AnansiSpider.State.DASH)
+
+	assert(charger.current_state == Tolo.State.TELEGRAPH,
+		"A player DASH should put Tolo into TELEGRAPH, got %d" % charger.current_state)
+	assert(charger.current_state != Tolo.State.MIMIC, "DASH must never be mimicked — it is the charge")
+	assert(charger.charge_target.is_equal_approx(locked_target),
+		"charge_target should lock Anansi's dashing position %s, got %s"
+			% [str(locked_target), str(charger.charge_target)])
+	assert(charger.velocity == Vector2.ZERO, "The wind-up should freeze Tolo where he stands")
+	assert(charger.facing_direction == signf(locked_target.x - charger.global_position.x),
+		"The wind-up should turn him to face the lock")
+
+	assert(charge_light.enabled, "The wind-up should light the #7A2E24 glow")
+	for copy: Node2D in charger.get_copies():
+		var copy_light: PointLight2D = copy.get_node_or_null("ChargeLight") as PointLight2D
+		assert(copy_light != null, "%s has no ChargeLight — its tell would not read" % copy.name)
+		assert(copy_light.enabled, "%s must wind up with Tolo, or the glow gives him away" % copy.name)
+		assert(copy_light.color.is_equal_approx(TELEGRAPH_COLOR),
+			"%s should glow #7A2E24 too, got %s" % [copy.name, str(copy_light.color)])
+
+	# The glow's Tween runs on real time, so step frames until it moves. Built
+	# against the wrong property it would sit at 0 and the tell would be silent.
+	var energy_rose: bool = false
+	for _frame: int in 12:
+		await get_tree().physics_frame
+		if charge_light.energy > 0.0:
+			energy_rose = true
+			break
+	assert(energy_rose, "The wind-up glow never rose off 0 energy — the Tween is not driving it")
+	print("✔ DASH → TELEGRAPH: locked x=%.0f, glow up on Tolo and %d copies" %
+		[locked_target.x, charger.get_copies().size()])
+
+	# ── 15. The wind-up ends in a charge at the lock ─────────
+	assert(is_zero_approx(charger.velocity.x), "Tolo must not creep while winding up")
+
+	charger._tick_telegraph(charger.telegraph_duration + ML)
+	assert(charger.current_state == Tolo.State.CHARGE,
+		"After telegraph_duration Tolo should be charging, got %d" % charger.current_state)
+	assert(not charge_light.enabled, "The warning glow should be out once the charge is under way")
+
+	charger._process_charge(1.0 / 60.0)
+	assert(is_equal_approx(signf(charger.velocity.x), signf(locked_target.x - charger.global_position.x)),
+		"The charge should head towards the locked x, not away from it")
+	assert(is_equal_approx(absf(charger.velocity.x), charger.charge_speed),
+		"The charge should run at charge_speed %.1f, got %.1f" %
+			[charger.charge_speed, absf(charger.velocity.x)])
+	print("✔ Telegraph %.2fs → CHARGE at %.0fpx/s towards x=%.0f" %
+		[charger.telegraph_duration, charger.charge_speed, charger.charge_target.x])
+
+	# ── 16. A charge that meets a wall is spent ──────────────
+	# A real wall in the way, so this exercises is_on_wall() off a completed
+	# move_and_slide() rather than a stand-in for it. It sits between Tolo and
+	# the lock, so arriving at the target can never be what ends this charge.
+	var wall: StaticBody2D = StaticBody2D.new()
+	wall.name = "ChargeWall"
+	wall.collision_layer = 1
+	wall.collision_mask = 0
+	var wall_shape: CollisionShape2D = CollisionShape2D.new()
+	var wall_rect: RectangleShape2D = RectangleShape2D.new()
+	wall_rect.size = Vector2(32.0, 2000.0)
+	wall_shape.shape = wall_rect
+	wall.add_child(wall_shape)
+	wall.position = Vector2(WALL_X, 0.0)
+	add_child(wall)
+
+	charger.global_position = Vector2(WALL_X + 120.0, 0.0)
+	charger.velocity = Vector2.ZERO
+	charger.charge_target = Vector2(WALL_X - 400.0, 0.0)
+	charger.facing_direction = -1.0
+
+	var bounced: bool = false
+	for _frame: int in 60:
+		await get_tree().physics_frame
+		if charger.current_state != Tolo.State.CHARGE:
+			bounced = true
+			break
+	assert(bounced, "A charge into a wall should end the charge, not run forever")
+	assert(charger.current_state == Tolo.State.MIMIC,
+		"A spent charge should return Tolo to MIMIC, got %d" % charger.current_state)
+	assert(charger.global_position.x > WALL_X,
+		"A spent charge must not have carried Tolo through the wall (x=%.1f)" % charger.global_position.x)
+	# And it ended *at* the wall, not early. The lock sits 400px beyond it, so the
+	# deadzone can never be what satisfied this loop — but an early end elsewhere
+	# would still show as a pass on the assertions above.
+	assert(charger.global_position.x < WALL_X + 60.0,
+		"The charge should have run up to the wall, but stopped at x=%.1f" % charger.global_position.x)
+	assert(absf(charger.velocity.x) < charger.charge_speed,
+		"A spent charge should no longer be travelling at charge_speed")
+	print("✔ Charge into a wall at x=%.0f → back to MIMIC without passing through it" % WALL_X)
+
+	# ── 17. A landed charge costs one mask — exactly one ─────
+	# Clear ground, well right of that wall. Both bodies start from rest with the
+	# same gravity, so they fall in lockstep and the horizontal approach is the
+	# only thing that changes.
+	charger.global_position = Vector2(CONTACT_START_X, 0.0)
+	charger.velocity = Vector2.ZERO
+	player.global_position = Vector2(CONTACT_PLAYER_X, 0.0)
+	player.velocity = Vector2.ZERO
+
+	GameState.health = GameState.max_health
+	var masks_before: int = GameState.health
+
+	player.state_changed.emit(AnansiSpider.State.IDLE, AnansiSpider.State.DASH)
+	assert(charger.charge_target.is_equal_approx(player.global_position),
+		"The landed-charge test needs the lock on Anansi's new position")
+	charger._tick_telegraph(charger.telegraph_duration + ML)
+	assert(charger.current_state == Tolo.State.CHARGE, "Setup: the second charge should be running")
+
+	# The hit box is wider than Tolo's body, so it reaches Anansi before the two
+	# bodies shove each other apart — which is the whole reason it is oversized.
+	var landed: bool = false
+	for _frame: int in 60:
+		await get_tree().physics_frame
+		if GameState.health < masks_before:
+			landed = true
+			break
+	assert(landed, "A charge that reaches Anansi should cost him a mask")
+	assert(GameState.health == masks_before - 1,
+		"A charge should cost exactly 1 mask: %d → %d" % [masks_before, GameState.health])
+	assert(charger.current_state == Tolo.State.MIMIC,
+		"A landed charge should return Tolo to MIMIC, got %d" % charger.current_state)
+
+	# Stay overlapping for a while: one charge is one mask, however long the
+	# bodies spend in contact afterwards.
+	for _frame: int in 30:
+		await get_tree().physics_frame
+	assert(GameState.health == masks_before - 1,
+		"A single charge must not keep draining masks on contact, %d masks were lost" %
+			(masks_before - GameState.health))
+	print("✔ Charge landed: Anansi %d → %d masks, Tolo back to MIMIC, no repeat damage" %
+		[masks_before, GameState.health])
 
 	print("--- ALL TOLO TESTS PASSED ---")
 	get_tree().quit(0)

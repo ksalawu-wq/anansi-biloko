@@ -3,18 +3,24 @@ extends CharacterBody2D
 ## Tolo the Bell-Ringer — guardian of the Fringe of Whispers (GDD §6,
 ## Art Bible §4.4).
 ##
-## Tolo does not attack in this slice (P2-23 adds the telegraph and charge). He
-## is a reading test. He shadows Anansi's movement state on a delay, and the
+## Tolo is a reading test. He shadows Anansi's movement state on a delay, and the
 ## clearing fills with two illusory copies that move with him. Silk Bite does
 ## nothing to a copy but ring its bell — only Web Sense separates the real
 ## bell-ringer from his echoes, and only the real one has health to spend.
 ##
+## The one state he cannot echo is DASH: GDD §6 turns that into a committed
+## charge, aimed at where Anansi stood when he dashed. He winds up for
+## telegraph_duration first, and every copy winds up with him — so the warning
+## alone never says which of the three is about to move.
+##
 ## Damage arrives through the HurtBox child rather than through this body:
 ## AnansiSpider.perform_silk_bite() calls on_hit() on whatever area it overlaps,
 ## so a second hit volume on the hitbox's layer would take the same bite twice.
+## The charge's own hit box is not a second volume — it sits on layer 0 and only
+## listens.
 
 # ── State Enum ────────────────────────────────────────────
-enum State { IDLE, MIMIC, STAGGERED, DEFEATED }
+enum State { IDLE, MIMIC, TELEGRAPH, CHARGE, STAGGERED, DEFEATED }
 
 # ── Signals ───────────────────────────────────────────────
 signal state_changed(old_state: State, new_state: State)
@@ -37,6 +43,14 @@ signal tolo_defeated
 @export var mimic_delay: float = 0.4
 ## How fast Tolo shadows Anansi's position while the copied state is RUN.
 @export var mimic_speed: float = 90.0
+
+# ── Export: Charge ────────────────────────────────────────
+@export_group("Charge")
+## The freeze that warns the charge off (GDD §6). Also the length of the glow
+## tween, so the light and the state end together rather than a beat apart.
+@export var telegraph_duration: float = 0.5
+## How fast the charge closes on the locked target.
+@export var charge_speed: float = 300.0
 
 # ── Export: Copies ────────────────────────────────────────
 @export_group("Copies")
@@ -66,6 +80,20 @@ const MIMIC_DEADZONE: float = 8.0
 ## Tolo's illusions, shipped with him. _ready() falls back to this whenever the
 ## export comes up empty, so the fight can never be staged without them.
 const COPY_SCENE: PackedScene = preload("res://scenes/characters/enemies/tolo_copy.tscn")
+## #7A2E24 — the warning glow that comes up over the wind-up (GDD §6). Held at
+## the exact 8-bit value so script, scene and test agree bit-for-bit.
+const TELEGRAPH_COLOR: Color = Color(0.478431, 0.180392, 0.141176, 1.0)
+## Where the glow lands by the time the charge starts.
+const TELEGRAPH_ENERGY: float = 1.5
+## How far the silhouette shakes while winding up — the "bell-shake".
+const TELEGRAPH_SHAKE: float = 3.0
+const TELEGRAPH_SHAKE_STEPS: int = 6
+## Past this from the locked x the charge is spent. Larger than one frame of
+## charge_speed at 60fps, so a low framerate cannot walk him past the target and
+## send him oscillating back and forth across it.
+const CHARGE_DEADZONE: float = 8.0
+## One mask per charge, however long the bodies stay in contact with each other.
+const CHARGE_DAMAGE: int = 1
 
 # ── Runtime State ─────────────────────────────────────────
 var current_state: State = State.IDLE
@@ -73,6 +101,9 @@ var health: int = 8
 var facing_direction: float = 1.0 # 1.0 = right, -1.0 = left
 ## Anansi's state as Tolo last caught up with it — always mimic_delay behind.
 var mimicked_state: int = AnansiSpider.State.IDLE
+## Where the charge is aimed: Anansi's position on the frame he dashed, locked in
+## before the wind-up starts and never re-read (GDD §6).
+var charge_target: Vector2 = Vector2.ZERO
 
 # Internals
 var _player: Node2D = null
@@ -80,12 +111,19 @@ var _copies: Array[Node2D] = []
 var _mimic_timer: float = 0.0
 var _pending_mimic_state: int = AnansiSpider.State.IDLE
 var _web_sense_timer: float = 0.0
+var _telegraph_timer: float = 0.0
+var _charge_has_hit: bool = false
+var _telegraph_tween: Tween = null
+var _shake_tween: Tween = null
 var _snare_token: int = 0
 var _pre_stagger_state: State = State.IDLE
 
 # Node references
 @onready var animated_sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var sense_outline: ColorRect = $SenseOutline
+@onready var body_visual: ColorRect = $BodyVisual
+@onready var charge_light: PointLight2D = $ChargeLight
+@onready var charge_hit_box: Area2D = $ChargeHitBox
 
 
 # ── Engine Callbacks ──────────────────────────────────────
@@ -97,6 +135,16 @@ func _ready() -> void:
 	if sense_outline != null:
 		sense_outline.color = reveal_color
 		sense_outline.visible = false
+
+	if charge_light != null:
+		charge_light.color = TELEGRAPH_COLOR
+		charge_light.energy = 0.0
+		charge_light.enabled = false
+
+	# Wired here rather than in the scene file, the same way BellStalker connects
+	# its HearingRadius: one less thing a re-saved .tscn can quietly drop.
+	if charge_hit_box != null and not charge_hit_box.body_entered.is_connected(_on_charge_hit_box_body_entered):
+		charge_hit_box.body_entered.connect(_on_charge_hit_box_body_entered)
 
 	_connect_player()
 
@@ -122,9 +170,11 @@ func _physics_process(delta: float) -> void:
 
 	_tick_mimic_delay(delta)
 	_tick_web_sense(delta)
+	_tick_telegraph(delta)
 
-	# Stagger is the one state that holds Tolo off the floor entirely.
-	if current_state != State.STAGGERED:
+	# Stagger and the wind-up are the two states that hold Tolo off the floor
+	# entirely — a freeze the player can knock him out of is not a telegraph.
+	if current_state != State.STAGGERED and current_state != State.TELEGRAPH:
 		if not is_on_floor():
 			velocity.y += gravity * delta
 		else:
@@ -135,10 +185,20 @@ func _physics_process(delta: float) -> void:
 			_process_idle(delta)
 		State.MIMIC:
 			_process_mimic(delta)
+		State.TELEGRAPH:
+			_process_telegraph(delta)
+		State.CHARGE:
+			_process_charge(delta)
 		State.STAGGERED:
 			_process_staggered(delta)
 
 	move_and_slide()
+
+	# Read after the move, not before: is_on_wall() describes the collision that
+	# just happened, which is the one the charge actually ran into.
+	if current_state == State.CHARGE and is_on_wall():
+		_end_charge()
+
 	_update_visuals()
 
 
@@ -186,10 +246,18 @@ func _transition_to(new_state: State) -> void:
 	current_state = new_state
 	state_changed.emit(old_state, new_state)
 
-	# A snare has to bite on the frame it lands, not coast one frame first —
-	# and _process_staggered() would only zero this on the next tick.
-	if current_state == State.STAGGERED:
+	# A snare or a wind-up has to bite on the frame it lands, not coast a frame
+	# first — the state processors would only zero this on the next tick.
+	if current_state == State.STAGGERED or current_state == State.TELEGRAPH:
 		velocity = Vector2.ZERO
+
+	# Leaving the wind-up puts the glow out, whichever way he left it — into the
+	# charge, into a snare, or into death. Zeroing the timer here is what keeps
+	# "timer > 0" meaning "he is winding up"; a snare mid-telegraph would
+	# otherwise leave it running.
+	if old_state == State.TELEGRAPH:
+		_telegraph_timer = 0.0
+		_set_telegraph_visuals(false, 0.0)
 
 	_play_animation_for_state(current_state)
 
@@ -201,6 +269,13 @@ func _transition_to(new_state: State) -> void:
 func _on_player_state_changed(_old_state: int, new_state: int) -> void:
 	if current_state == State.DEFEATED:
 		return
+
+	# DASH is the one state Tolo cannot echo — GDD §6 replaces the mimicry with a
+	# charge, announced by the wind-up instead of by a delay.
+	if new_state == AnansiSpider.State.DASH:
+		_start_telegraph()
+		return
+
 	_pending_mimic_state = new_state
 	_mimic_timer = mimic_delay
 
@@ -221,7 +296,146 @@ func _commit_mimic() -> void:
 	if current_state == State.DEFEATED:
 		return
 	mimicked_state = _pending_mimic_state
+
+	# A charge is a commitment. Without this, Anansi's very next state change —
+	# which landing from the dash guarantees — would cancel the attack he just
+	# spent 0.5s telegraphing. mimicked_state still advances, so Tolo resumes
+	# echoing the freshest state the moment the charge ends.
+	if current_state == State.TELEGRAPH or current_state == State.CHARGE:
+		return
+
 	_transition_to(State.MIMIC)
+
+
+# ── Telegraph & Charge ────────────────────────────────────
+
+## Anansi dashed. Lock where he stood *now* — the charge is aimed at the ground
+## he left, not the ground he is on when it lands, or it could never be dodged
+## (GDD §6). Everything else about the wind-up is deliberately loud, because the
+## dodge has to be readable inside telegraph_duration.
+func _start_telegraph() -> void:
+	charge_target = _player.global_position if _has_player() else global_position
+
+	# Face the lock during the wind-up, the way BellStalker's alert turns on its
+	# charge target. Doing it here is what lets _process_charge() treat "the
+	# target is behind me" as overshoot rather than as a direction to reverse.
+	if not is_equal_approx(charge_target.x, global_position.x):
+		facing_direction = signf(charge_target.x - global_position.x)
+
+	# DASH is deliberately never queued for mimicry — a charge announced 0.4s
+	# late would be a charge with no warning at all.
+	_mimic_timer = 0.0
+	_charge_has_hit = false
+	_telegraph_timer = telegraph_duration
+
+	_transition_to(State.TELEGRAPH)
+	_set_telegraph_visuals(true, telegraph_duration)
+
+
+## Counts the wind-up down. Exposed rather than folded into _physics_process so a
+## test can step it directly, the same way _tick_mimic_delay() is.
+func _tick_telegraph(delta: float) -> void:
+	if _telegraph_timer <= 0.0:
+		return
+	_telegraph_timer -= delta
+	if _telegraph_timer <= 0.0:
+		_telegraph_timer = 0.0
+		# Guarded, not assumed: a snare during the wind-up leaves the timer
+		# running, and it must not haul him out of STAGGERED and into a charge.
+		if current_state == State.TELEGRAPH:
+			_transition_to(State.CHARGE)
+
+
+func _process_telegraph(_delta: float) -> void:
+	velocity = Vector2.ZERO
+
+
+func _process_charge(_delta: float) -> void:
+	var dx: float = charge_target.x - global_position.x
+
+	# Arrived, or past it. signf(dx) != facing means the target is now behind
+	# him — at charge_speed a single slow frame can clear the deadzone, and
+	# without this he would turn and oscillate across the target forever.
+	if absf(dx) <= CHARGE_DEADZONE or signf(dx) != facing_direction:
+		_end_charge()
+		return
+
+	# Horizontal only: Tolo is a grounded boss, and a charge that left the floor
+	# would be a different move with a different dodge. BellStalker's is x-only
+	# for the same reason.
+	velocity.x = facing_direction * charge_speed
+
+
+## The charge is spent — into a wall, onto the target, or through Anansi. He goes
+## back to echoing, which is the state the fight resets to between charges.
+func _end_charge() -> void:
+	if current_state != State.CHARGE:
+		return
+	velocity = Vector2.ZERO
+	_transition_to(State.MIMIC if _has_player() else State.IDLE)
+
+
+## The ChargeHitBox is deliberately wider than Tolo's own body, so a charge reads
+## as a hit on the frame it reaches Anansi rather than on the frame the two
+## bodies have already shoved each other apart and tripped is_on_wall().
+func _on_charge_hit_box_body_entered(body: Node2D) -> void:
+	if current_state != State.CHARGE or _charge_has_hit:
+		return
+	if not body.is_in_group("player"):
+		return
+
+	# One mask per charge, however long the bodies stay overlapping: GDD §6's
+	# charge is a commitment with a single outcome, not a contact hazard that
+	# drains a mask per frame of contact.
+	_charge_has_hit = true
+	GameState.take_damage(CHARGE_DAMAGE)
+	_end_charge()
+
+
+## GDD §6's warning: the silhouette shakes and a #7A2E24 glow comes up over the
+## wind-up. Every copy runs the identical tell, so the glow is not a tell at all
+## — Web Sense is still the only thing that says which of the three is real.
+func _set_telegraph_visuals(active: bool, duration: float) -> void:
+	_kill_tween(_telegraph_tween)
+	_kill_tween(_shake_tween)
+
+	if charge_light != null:
+		charge_light.color = TELEGRAPH_COLOR
+		charge_light.energy = 0.0
+		charge_light.enabled = active
+		if active:
+			_telegraph_tween = create_tween()
+			_telegraph_tween.tween_property(charge_light, "energy", TELEGRAPH_ENERGY, duration)
+
+	if body_visual != null:
+		body_visual.position.x = 0.0
+		if active:
+			_shake_tween = _make_shake_tween(body_visual, duration)
+
+	for copy: Node2D in _copies:
+		if not is_instance_valid(copy):
+			continue
+		if active and copy.has_method("play_telegraph"):
+			copy.call("play_telegraph", duration)
+		elif copy.has_method("stop_telegraph"):
+			copy.call("stop_telegraph")
+
+
+## The bell-shake: the silhouette rattling in place for the length of the
+## wind-up, returning to centre exactly as the charge starts.
+func _make_shake_tween(target: ColorRect, duration: float) -> Tween:
+	var tween: Tween = create_tween()
+	var interval: float = duration / float(TELEGRAPH_SHAKE_STEPS + 1)
+	for step: int in TELEGRAPH_SHAKE_STEPS:
+		var offset: float = -TELEGRAPH_SHAKE if step % 2 == 0 else TELEGRAPH_SHAKE
+		tween.tween_property(target, "position:x", offset, interval)
+	tween.tween_property(target, "position:x", 0.0, interval)
+	return tween
+
+
+func _kill_tween(tween: Tween) -> void:
+	if tween != null and tween.is_valid():
+		tween.kill()
 
 
 # ── Copies ────────────────────────────────────────────────
@@ -360,6 +574,10 @@ func _play_animation_for_state(state: State) -> void:
 			wanted = &"idle"
 		State.MIMIC:
 			wanted = &"mimic"
+		State.TELEGRAPH:
+			wanted = &"telegraph"
+		State.CHARGE:
+			wanted = &"charge"
 		State.STAGGERED:
 			wanted = &"staggered"
 		State.DEFEATED:

@@ -57,8 +57,8 @@
 ### Boss
 | ID | System | Status |
 |----|--------|--------|
-| P2-22 | Tolo the Bell-Ringer (FSM + mimicry + illusory copies) | ❌ Blocked on P2-21 |
-| P2-23 | Tolo telegraph + charge attack | ❌ Blocked on P2-22 |
+| P2-22 | Tolo the Bell-Ringer (FSM + mimicry + illusory copies) | 🔄 Code complete, suite unrun |
+| P2-23 | Tolo telegraph + charge attack | 🔄 Code complete, suite unrun |
 
 ---
 

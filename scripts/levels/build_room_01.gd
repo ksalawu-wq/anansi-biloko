@@ -99,6 +99,16 @@ func _init() -> void:
 	exit_trigger.owner = root
 	exit_shape.owner = root
 
+	# 5. Backtracking arrival marker, used by the reverse exit in room 02: the
+	#    same height as the ExitTrigger (a spot the player's body already
+	#    reaches), 96px inboard so the 64px-wide exit box and the player's 28px
+	#    capsule never overlap. Lands on the top ledge (x = 38..60).
+	var player_spawn_right: Marker2D = Marker2D.new()
+	player_spawn_right.name = "PlayerSpawnRight"
+	player_spawn_right.position = exit_trigger.position + Vector2(-96, 0)
+	root.add_child(player_spawn_right)
+	player_spawn_right.owner = root
+
 	# Save scene
 	var scene: PackedScene = PackedScene.new()
 	scene.pack(root)

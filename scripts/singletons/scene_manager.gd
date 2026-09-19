@@ -25,6 +25,12 @@ var current_player: Node2D = null
 ## Tracks the last processed scene to prevent duplicate spawns.
 var _last_processed_scene: Node = null
 
+## Spawn intent recorded by an ExitTrigger just before a transition: which
+## marker to place the player at, and which way they should face. Consumed (and
+## cleared) by the very next scene, so it can never leak into a later one.
+var pending_spawn_marker: String = ""
+var pending_spawn_facing: float = 0.0
+
 
 # ── Engine callbacks ──────────────────────────────────────
 
@@ -85,8 +91,22 @@ func _handle_scene_loaded(scene: Node) -> void:
 
 
 func _spawn_player_if_spawn_point_exists(scene: Node) -> void:
-	# Find Marker2D named "PlayerSpawn"
-	var spawn_marker: Marker2D = _find_player_spawn(scene)
+	# Consume the pending spawn intent first: it was recorded for *this* scene
+	# by the ExitTrigger we just came through, and must not survive into the
+	# next transition even if it finds no marker to land on.
+	var wanted_marker: String = pending_spawn_marker
+	var wanted_facing: float = pending_spawn_facing
+	pending_spawn_marker = ""
+	pending_spawn_facing = 0.0
+
+	var spawn_marker: Marker2D = _find_player_spawn(scene, wanted_marker)
+	if spawn_marker == null and wanted_marker != "":
+		# Requested marker is missing (older scene, renamed node) — fall back to
+		# the default rather than stranding the player with no spawn at all.
+		push_warning("SceneManager: spawn marker '%s' not found in '%s'; falling back to '%s'."
+			% [wanted_marker, scene.name, SPAWN_MARKER_NAME])
+		spawn_marker = _find_player_spawn(scene, "")
+
 	if spawn_marker == null:
 		return
 
@@ -112,21 +132,34 @@ func _spawn_player_if_spawn_point_exists(scene: Node) -> void:
 	if not player_instance.is_in_group(PLAYER_GROUP):
 		player_instance.add_to_group(PLAYER_GROUP)
 
-	# Place it at PlayerSpawn.global_position
+	# Place it at the spawn marker's global_position
 	player_instance.position = spawn_marker.position
 	scene.add_child(player_instance)
 	player_instance.global_position = spawn_marker.global_position
+
+	# Face the way the player was travelling: walking back out of a room should
+	# not leave them staring at the wall they came in through.
+	if not is_zero_approx(wanted_facing):
+		if player_instance.get("facing_direction") != null:
+			player_instance.set("facing_direction", signf(wanted_facing))
+		else:
+			push_warning("SceneManager: player scene has no 'facing_direction'; arrival facing ignored.")
 
 	current_player = player_instance
 	player_spawned.emit(player_instance)
 
 
-func _find_player_spawn(scene: Node) -> Marker2D:
-	var direct: Node = scene.get_node_or_null(SPAWN_MARKER_NAME)
+## Resolves the marker to spawn at. `marker_name` empty falls back to the
+## conventional "PlayerSpawn"; names match exactly, so a "PlayerSpawnRight"
+## marker is never picked up by the default path.
+func _find_player_spawn(scene: Node, marker_name: String = "") -> Marker2D:
+	var wanted: String = marker_name if marker_name != "" else SPAWN_MARKER_NAME
+
+	var direct: Node = scene.get_node_or_null(wanted)
 	if direct is Marker2D:
 		return direct as Marker2D
 
-	var recursive: Node = scene.find_child(SPAWN_MARKER_NAME, true, false)
+	var recursive: Node = scene.find_child(wanted, true, false)
 	if recursive is Marker2D:
 		return recursive as Marker2D
 
@@ -145,6 +178,16 @@ func _find_existing_player(scene: Node) -> Node2D:
 
 ## Transition to target scene file path safely.
 func change_scene(scene_path: String) -> Error:
+	return get_tree().change_scene_to_file(scene_path)
+
+
+## Transition to `scene_path`, placing the player at `marker_name` on arrival
+## rather than the default "PlayerSpawn". `facing` of 0.0 keeps the player's
+## default; -1.0 faces left. Used by ExitTrigger so a reverse exit can drop the
+## player at the destination's right edge, walking back the way they came.
+func travel_to(scene_path: String, marker_name: String = "", facing: float = 0.0) -> Error:
+	pending_spawn_marker = marker_name
+	pending_spawn_facing = facing
 	return get_tree().change_scene_to_file(scene_path)
 
 

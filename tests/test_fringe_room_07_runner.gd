@@ -3,7 +3,35 @@ extends Node
 ##
 ## Combines every introduced threat (tall grass, Snare Pits, Bell-Stalkers,
 ## a Bell Tripwire) into one room, with Story Thread #3 as the reward behind
-## a wall-crawl section. Web Sense reveals all hidden threats at once.
+## a climb. Web Sense reveals all hidden threats at once.
+##
+## The pillar at the end of the floor seals the ground route, so the room is
+## only completable if the climb over it is actually scaled to the jump. That
+## is what the bridge checks below are for: a bridge that is one step too tall
+## or one gap too wide is the same as no bridge at all, and nothing about the
+## scene file would look wrong.
+
+## Tile size the room's coordinates are authored in.
+const TILE := 32
+## Rows 18-20 are the floor, so the walkable surface is the top of row 18.
+const FLOOR_SURFACE_Y := 576.0
+## Row 6 caps the pillar and carries the ledge: one continuous surface at y=192.
+const LEDGE_SURFACE_Y := 192.0
+
+const BRIDGE_W := 80.0
+const BRIDGE_H := 16.0
+const BRIDGE_COUNT := 3
+## #4A3A26 path brown (Art Bible §6), shared with Room 08's real platforms.
+const BRIDGE_COLOR := Color(0.29, 0.227, 0.149, 1)
+## anansi_spider.gd: jump_velocity 520 against gravity 980 rises 520²/(2·980)
+## ≈ 137.9px, so a step taller than that can never be landed on.
+const MAX_JUMP_RISE := 137.9
+## Held back so the climb is comfortable rather than a frame-perfect input.
+const RISE_HEADROOM := 8.0
+
+## Left column of the pillar the climb has to clear.
+const PILLAR_LEFT_X := 52.0 * TILE
+
 
 func _ready() -> void:
 	print("--- Running Fringe Room 07 Verification Tests ---")
@@ -18,22 +46,103 @@ func _ready() -> void:
 	add_child(room)
 	print("✔ Root node is Node2D named FringeRoom07")
 
-	# 2. Verify TileMap: wide flat floor + one vertical wall-crawl section
+	# 2. Verify TileMap: wide flat floor + one vertical pillar closing the route
 	var tile_map: TileMap = room.get_node_or_null("TileMap") as TileMap
 	assert(tile_map != null, "TileMap node missing")
-	# Flat floor across the room (rows 18-21)
+	# Flat floor across the room (rows 18-20; its surface is y=576)
 	assert(tile_map.get_cell_source_id(0, Vector2i(10, 18)) != -1, "Flat floor missing at (10, 18)")
 	assert(tile_map.get_cell_source_id(0, Vector2i(40, 20)) != -1, "Flat floor missing at (40, 20)")
-	# Vertical wall-crawl pillar (x=52,53 spanning rows 6-17)
+	# Vertical pillar (x=52,53 spanning rows 6-17)
 	assert(tile_map.get_cell_source_id(0, Vector2i(52, 10)) != -1, "Wall pillar missing at (52, 10)")
 	assert(tile_map.get_cell_source_id(0, Vector2i(53, 15)) != -1, "Wall pillar missing at (53, 15)")
 	# Upper ledge that the pillar leads to (x=54-62, rows 6-7)
 	assert(tile_map.get_cell_source_id(0, Vector2i(58, 6)) != -1, "Upper ledge missing at (58, 6)")
-	# The pillar blocks the floor route (its base sits on the floor rows),
-	# so the ledge can ONLY be reached by wall-crawling up.
+	# The pillar's base sits on the floor rows, so the ground route dead-ends
+	# there. It can still be wall-crawled, but the bridge platforms below are
+	# what makes the room completable without that.
 	assert(tile_map.get_cell_source_id(0, Vector2i(52, 17)) != -1,
 		"Wall pillar must extend down to floor level (52, 17) to block the ground path")
-	print("✔ TileMap verified: wide flat floor + one vertical wall-crawl pillar to an upper ledge")
+	print("✔ TileMap verified: wide flat floor + one vertical pillar to an upper ledge")
+
+	# ─────────────────────────────────────────────────────────
+	# Bridge platforms: the climb from the floor to the upper ledge
+	# ─────────────────────────────────────────────────────────
+	var bridge: Array[StaticBody2D] = []
+	for child: Node in room.get_children():
+		if child is StaticBody2D and child.name.begins_with("BridgePlatform"):
+			bridge.append(child as StaticBody2D)
+	assert(bridge.size() == BRIDGE_COUNT,
+		"Expected %d BridgePlatform nodes to span the sealed route, found %d" %
+		[BRIDGE_COUNT, bridge.size()])
+
+	for i: int in range(bridge.size()):
+		var step: StaticBody2D = bridge[i]
+		assert(step.name == "BridgePlatform%d" % (i + 1),
+			"Bridge platforms should be named in order, found %s at index %d" % [step.name, i])
+		assert(step.collision_layer == 1, "%s must be on the solid layer" % step.name)
+		assert(step.collision_mask == 0, "%s should not collide with anything itself" % step.name)
+
+		var shape: CollisionShape2D = step.get_node_or_null("CollisionShape2D") as CollisionShape2D
+		assert(shape != null, "%s missing its CollisionShape2D" % step.name)
+		assert(shape.shape is RectangleShape2D, "%s needs a RectangleShape2D" % step.name)
+		var solid := Vector2(BRIDGE_W, BRIDGE_H)
+		assert((shape.shape as RectangleShape2D).size.is_equal_approx(solid),
+			"%s should be %s, got %s" % [step.name, str(solid), str((shape.shape as RectangleShape2D).size)])
+
+		var visual: ColorRect = step.get_node_or_null("PathVisual") as ColorRect
+		assert(visual != null, "%s missing its PathVisual" % step.name)
+		assert(visual.color.is_equal_approx(BRIDGE_COLOR),
+			"%s should be #4A3A26, got %s" % [step.name, str(visual.color)])
+		var drawn := Vector2(visual.offset_right - visual.offset_left, visual.offset_bottom - visual.offset_top)
+		assert(drawn.is_equal_approx(solid),
+			"%s PathVisual should be %s, got %s" % [step.name, str(solid), str(drawn)])
+
+		var top: float = _bridge_top(step)
+		assert(top < FLOOR_SURFACE_Y, "%s should sit above the floor" % step.name)
+		assert(top > LEDGE_SURFACE_Y, "%s should sit below the ledge it climbs to" % step.name)
+
+		if i > 0:
+			var below: StaticBody2D = bridge[i - 1]
+			assert(step.position.x > below.position.x,
+				"%s should be right of %s — the climb runs with the room" % [step.name, below.name])
+			var rise: float = _bridge_top(below) - top
+			assert(rise > 0.0, "%s is not higher than %s — the bridge would step back down" %
+				[step.name, below.name])
+			assert(rise <= MAX_JUMP_RISE - RISE_HEADROOM,
+				"The step from %s to %s is %.1fpx — beyond the %.1fpx jump" %
+				[below.name, step.name, rise, MAX_JUMP_RISE])
+			var edge_gap: float = (step.position.x - BRIDGE_W / 2.0) - (below.position.x + BRIDGE_W / 2.0)
+			assert(edge_gap <= MAX_JUMP_RISE,
+				"%s is %.1fpx across from %s — too far to cross in one jump" %
+				[step.name, edge_gap, below.name])
+			print("  - %s -> %s: %.0fpx up, %.0fpx across" % [below.name, step.name, rise, edge_gap])
+
+	# Off the floor, and into the ledge: a bridge missing either end is scenery.
+	var first: StaticBody2D = bridge[0]
+	var last: StaticBody2D = bridge[bridge.size() - 1]
+	var first_rise: float = FLOOR_SURFACE_Y - _bridge_top(first)
+	assert(first_rise <= MAX_JUMP_RISE - RISE_HEADROOM,
+		"%s is %.1fpx above the floor — beyond the %.1fpx jump" % [first.name, first_rise, MAX_JUMP_RISE])
+	var last_rise: float = _bridge_top(last) - LEDGE_SURFACE_Y
+	assert(last_rise <= MAX_JUMP_RISE - RISE_HEADROOM,
+		"%s is %.1fpx below the ledge — the climb stops short" % [last.name, last_rise])
+
+	# The climb lands on the upper surface, not in the pillar's side. The pillar
+	# cap (53, 6) and the ledge (54, 6) are both solid, so the top step only has
+	# to reach that one surface — and must not overshoot into the rock.
+	assert(tile_map.get_cell_source_id(0, Vector2i(53, 6)) != -1,
+		"The pillar cap must be solid at (53, 6) for the climb to land on it")
+	assert(tile_map.get_cell_source_id(0, Vector2i(54, 6)) != -1,
+		"The ledge must be solid at (54, 6) where the climb arrives")
+	var last_right: float = last.position.x + BRIDGE_W / 2.0
+	assert(last_right <= PILLAR_LEFT_X,
+		"%s reaches x=%.1f, into the pillar at %.1f — the climb would arrive inside rock" %
+		[last.name, last_right, PILLAR_LEFT_X])
+	assert(PILLAR_LEFT_X - last_right <= MAX_JUMP_RISE,
+		"%s ends %.1fpx short of the upper surface — out of reach" %
+		[last.name, PILLAR_LEFT_X - last_right])
+	print("✔ Bridge: %d platforms climbing %.0fpx from the floor (y=%.0f) to the ledge (y=%.0f)" %
+		[bridge.size(), FLOOR_SURFACE_Y - LEDGE_SURFACE_Y, FLOOR_SURFACE_Y, LEDGE_SURFACE_Y])
 
 	# 3. Verify PlayerSpawn at left edge
 	var spawn: Marker2D = room.get_node_or_null("PlayerSpawn") as Marker2D
@@ -112,7 +221,7 @@ func _ready() -> void:
 	var thread: Area2D = room.get_node_or_null("StoryThread_03") as Area2D
 	assert(thread != null, "StoryThread_03 missing")
 	assert(thread is StoryThreadCollectible, "StoryThread_03 should use the StoryThreadCollectible script")
-	# Behind the wall-crawl section on the far right, elevated on the ledge.
+	# Behind the climb, elevated on the ledge above the sealed ground route.
 	assert(thread.position.x > 1600.0, "StoryThread_03 should be on the far right (x > 1600), got: %.1f" % thread.position.x)
 	assert(thread.position.y < 300.0, "StoryThread_03 should be elevated on the ledge (y < 300), got: %.1f" % thread.position.y)
 	assert(thread.get_node_or_null("CollisionShape2D") != null, "StoryThread_03 missing CollisionShape2D")
@@ -167,3 +276,8 @@ func _ready() -> void:
 
 	print("--- ALL FRINGE ROOM 07 TESTS PASSED ---")
 	get_tree().quit(0)
+
+
+## Walkable surface of a bridge platform: its centre less half its height.
+func _bridge_top(step: StaticBody2D) -> float:
+	return step.position.y - BRIDGE_H / 2.0

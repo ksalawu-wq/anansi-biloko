@@ -1,7 +1,7 @@
 extends SceneTree
 ## Builds scenes/levels/fringe_of_whispers/fringe_room_08.tscn (Fake Path Puzzle).
 ##
-## Run: godot --headless --script res://scripts/levels/build_room_08.gd
+## Run: godot --headless --path "C:\Users\ADMIN\Documents\Game\anansi-biloko" --script res://scripts/levels/build_room_08.gd
 ##
 ## Vertical pit room: left ledge (PlayerSpawn) -> 10 platforms across a
 ## 9-tile-deep pit -> right exit ledge. 6 real platforms (StaticBody2D +
@@ -29,6 +29,15 @@ const FAKE_PATH_SCENE := "res://scenes/objects/fake_path.tscn"
 const FIREFLY_SCENE := "res://scenes/objects/firefly_pool.tscn"
 const EXIT_SCRIPT := "res://scripts/levels/exit_trigger.gd"
 const NEXT_ROOM := "res://scenes/levels/fringe_of_whispers/fringe_room_09.tscn"
+const PREV_ROOM := "res://scenes/levels/fringe_of_whispers/fringe_room_07.tscn"
+
+## Backtracking geometry, shared with every other fringe room: the reverse trigger
+## hugs the left wall (x = 48, half-width 16 -> px 32..64, flush to the x=0 wall
+## face) and the arrival marker sits 96px inboard of the forward exit so the two
+## never overlap an arriving player.
+const REVERSE_TRIGGER_X := 48
+const REVERSE_TRIGGER_SIZE := Vector2(32, 128)
+const REVERSE_SPAWN_INSET := 96.0
 
 const TILE := 32
 const ROOM_W := 64          # 2048px
@@ -53,7 +62,8 @@ static func build_scene() -> Node2D:
 	root.name = "FringeRoom08"
 
 	root.add_child(_build_tile_map())
-	root.add_child(_build_player_spawn())
+	var spawn: Marker2D = _build_player_spawn()
+	root.add_child(spawn)
 	root.add_child(_build_firefly_pool("FireflyPool1", Vector2(160, LEDGE_SURFACE_Y - 48.0)))
 
 	var real_n: int = 0
@@ -68,7 +78,11 @@ static func build_scene() -> Node2D:
 			root.add_child(_build_real_platform("RealPlatform%d" % real_n, centre))
 
 	root.add_child(_build_firefly_pool("FireflyPool2", Vector2(1680, LEDGE_SURFACE_Y - 48.0)))
-	root.add_child(_build_exit_trigger(Vector2(1960, LEDGE_SURFACE_Y - 64.0)))
+
+	var exit_pos := Vector2(1960, LEDGE_SURFACE_Y - 64.0)
+	root.add_child(_build_exit_trigger(exit_pos))
+	root.add_child(_build_player_spawn_right(exit_pos))
+	root.add_child(_build_reverse_exit_trigger(spawn.position.y))
 
 	_assign_owners(root, root)
 	return root
@@ -199,6 +213,39 @@ static func _build_exit_trigger(pos: Vector2) -> Area2D:
 
 	var shape: RectangleShape2D = RectangleShape2D.new()
 	shape.size = Vector2(64, 128)
+	var collider: CollisionShape2D = CollisionShape2D.new()
+	collider.name = "CollisionShape2D"
+	collider.shape = shape
+
+	exit.add_child(collider)
+	return exit
+
+
+## Arrival point for a reverse exit crossing back from room 09. Same height as the
+## forward exit — a spot the player's body already reaches — and inboard of its
+## 64px-wide box. Lands on the right exit ledge (x = 50..62).
+static func _build_player_spawn_right(exit_pos: Vector2) -> Marker2D:
+	var spawn: Marker2D = Marker2D.new()
+	spawn.name = "PlayerSpawnRight"
+	spawn.position = exit_pos + Vector2(-REVERSE_SPAWN_INSET, 0.0)
+	return spawn
+
+
+## Reverse exit at the left edge, back to room 07. Flush to the wall face and
+## clear of the x=96 PlayerSpawn, so an arriving player never overlaps it — they
+## have to walk back into it deliberately.
+static func _build_reverse_exit_trigger(spawn_y: float) -> Area2D:
+	var exit: Area2D = Area2D.new()
+	exit.name = "ReverseExitTrigger"
+	exit.position = Vector2(REVERSE_TRIGGER_X, spawn_y)
+	exit.collision_layer = 0
+	exit.set_script(load(EXIT_SCRIPT) as GDScript)
+	exit.set("target_scene_path", PREV_ROOM)
+	exit.set("spawn_marker_name", "PlayerSpawnRight")
+	exit.set("spawn_facing", -1.0)
+
+	var shape: RectangleShape2D = RectangleShape2D.new()
+	shape.size = REVERSE_TRIGGER_SIZE
 	var collider: CollisionShape2D = CollisionShape2D.new()
 	collider.name = "CollisionShape2D"
 	collider.shape = shape

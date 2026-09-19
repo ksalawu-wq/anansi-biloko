@@ -35,3 +35,6 @@ script = ExtResource("2_4ncy0")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="ExitTrigger" unique_id=542431701]
 shape = SubResource("RectangleShape2D_5w686")
+
+[node name="PlayerSpawnRight" type="Marker2D" parent="."]
+position = Vector2(1754, 48)

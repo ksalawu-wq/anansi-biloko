@@ -25,6 +25,10 @@ extends Node2D
 ## Each entry: { "node": ColorRect, "angle": float, "speed": float,
 ##               "radius_x": float, "radius_y": float }
 var _fireflies: Array[Dictionary] = []
+## The looping pulse tween, held rather than left in a local so dim() can stop
+## it. An unreferenced tween can never be killed, and a live pulse would keep
+## writing PointLight2D.energy on the same frames dim() was tweening it.
+var _pulse_tween: Tween = null
 
 
 # ── Engine Callbacks ─────────────────────────────────────
@@ -56,12 +60,43 @@ func _start_pulse() -> void:
 	if point_light == null:
 		return
 
+	_stop_pulse()
+
 	var half: float = pulse_period / 2.0
-	var tween: Tween = create_tween().set_loops()
-	tween.tween_property(point_light, "energy", pulse_min, half) \
+	_pulse_tween = create_tween().set_loops()
+	_pulse_tween.tween_property(point_light, "energy", pulse_min, half) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_property(point_light, "energy", pulse_max, half) \
+	_pulse_tween.tween_property(point_light, "energy", pulse_max, half) \
 		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func _stop_pulse() -> void:
+	## Kills a running pulse, if any, and drops the reference.
+	if _pulse_tween != null and _pulse_tween.is_valid():
+		_pulse_tween.kill()
+	_pulse_tween = null
+
+
+# ── Dimming ──────────────────────────────────────────────
+
+func dim(duration: float = 1.0) -> void:
+	## Fades the pool's light and its fireflies out to nothing (GDD §8).
+	##
+	## Used by the boss arena: Tolo's arrival snuffs the entrance pool, so the
+	## gold "safe ground" cue disappears at the moment the room stops being
+	## safe — Art Bible §3.3, light = information. One-way by design: the cue
+	## is meant to stay gone for the length of the fight.
+	_stop_pulse()
+
+	if point_light:
+		var light_tween: Tween = create_tween()
+		light_tween.tween_property(point_light, "energy", 0.0, duration) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+	for data: Dictionary in _fireflies:
+		var node: ColorRect = data["node"]
+		if is_instance_valid(node):
+			create_tween().tween_property(node, "modulate:a", 0.0, duration)
 
 
 # ── Firefly Generation ───────────────────────────────────

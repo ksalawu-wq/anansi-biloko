@@ -86,6 +86,20 @@ func _connect_buttons() -> void:
 	if btn_share != null and not btn_share.pressed.is_connected(_on_share_pressed):
 		btn_share.pressed.connect(_on_share_pressed)
 
+	# DEBUG: a null button here means the choice can never be pressed at all.
+	print("[SHRINE-DBG] wiring: BtnClaim=%s BtnTake=%s BtnShare=%s" % [
+		_debug_btn_state(btn_claim, _on_claim_pressed),
+		_debug_btn_state(btn_take, _on_take_pressed),
+		_debug_btn_state(btn_share, _on_share_pressed),
+	])
+
+
+## DEBUG helper: describes whether a choice button was found and wired up.
+func _debug_btn_state(btn: Button, handler: Callable) -> String:
+	if btn == null:
+		return "<NULL-NOT-FOUND>"
+	return "ok/connected=%s" % btn.pressed.is_connected(handler)
+
 
 # ── Player Detection & Popup ──────────────────────────────
 
@@ -116,7 +130,9 @@ func hide_popup() -> void:
 
 ## Processes the selected choice ("gold", "shadow", or "silver").
 func select_choice(choice_type: String) -> void:
+	print("[SHRINE-DBG] STEP 1 select_choice('%s') entered — is_used=%s" % [choice_type, is_used])
 	if is_used:
+		print("[SHRINE-DBG] ABORT: shrine already used, choice ignored")
 		return
 	is_used = true
 
@@ -124,6 +140,23 @@ func select_choice(choice_type: String) -> void:
 
 	var game_state: Node = _get_game_state()
 	var choice_ledger: Node = _get_choice_ledger()
+
+	# DEBUG: both singletons must resolve or the buff/ledger steps silently no-op.
+	print("[SHRINE-DBG] STEP 2 singletons: GameState=%s ChoiceLedger=%s" % [
+		"found" if game_state != null else "<NULL>",
+		"found" if choice_ledger != null else "<NULL>",
+	])
+
+	# DEBUG: snapshot before, so the after-print shows a real delta rather than
+	# just an absolute value we'd have to eyeball against a default.
+	var before: Dictionary = {
+		"max_health": game_state.max_health if game_state != null else -1,
+		"health": game_state.health if game_state != null else -1,
+		"spirit_regen_rate": game_state.spirit_regen_rate if game_state != null else -1.0,
+		"max_spirit": game_state.max_spirit if game_state != null else -1.0,
+		"spirit": game_state.spirit if game_state != null else -1.0,
+		"threads": choice_ledger.get_total_threads() if choice_ledger != null else -1,
+	}
 
 	match choice_type:
 		"gold":
@@ -146,24 +179,49 @@ func select_choice(choice_type: String) -> void:
 		_:
 			push_error("ProphetShrine: Invalid choice type '%s'." % choice_type)
 
+	# DEBUG: proves both add_choice() fired (threads delta) and the buff landed.
+	print("[SHRINE-DBG] STEP 3 threads %d -> %d" % [
+		before["threads"],
+		choice_ledger.get_total_threads() if choice_ledger != null else -1,
+	])
+	print("[SHRINE-DBG] STEP 4 GameState max_health %d -> %d | health %d -> %d | regen %.2f -> %.2f | max_spirit %.1f -> %.1f | spirit %.1f -> %.1f" % [
+		before["max_health"],
+		game_state.max_health if game_state != null else -1,
+		before["health"],
+		game_state.health if game_state != null else -1,
+		before["spirit_regen_rate"],
+		game_state.spirit_regen_rate if game_state != null else -1.0,
+		before["max_spirit"],
+		game_state.max_spirit if game_state != null else -1.0,
+		before["spirit"],
+		game_state.spirit if game_state != null else -1.0,
+	])
+
 	# Disable the Area2D permanently so it cannot be triggered again
 	monitoring = false
 	monitorable = false
 	if collision_shape != null:
 		collision_shape.set_deferred("disabled", true)
 
+	print("[SHRINE-DBG] STEP 5 emitting shrine_used('%s') — popup visible=%s" % [
+		choice_type,
+		popup_layer.visible if popup_layer != null else false,
+	])
 	shrine_used.emit(choice_type)
 
 
 func _on_claim_pressed() -> void:
+	print("[SHRINE-DBG] BtnClaim.pressed fired -> gold")
 	select_choice("gold")
 
 
 func _on_take_pressed() -> void:
+	print("[SHRINE-DBG] BtnTake.pressed fired -> shadow")
 	select_choice("shadow")
 
 
 func _on_share_pressed() -> void:
+	print("[SHRINE-DBG] BtnShare.pressed fired -> silver")
 	select_choice("silver")
 
 

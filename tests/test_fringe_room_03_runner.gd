@@ -132,5 +132,66 @@ func _ready() -> void:
 	print("✔ Silver choice correctly logs to ChoiceLedger and buffs GameState.max_spirit")
 	shrine_silver.queue_free()
 
+	# 11. Button-press path end-to-end: real `pressed` signal -> select_choice ->
+	#     ChoiceLedger + GameState buff + ExitTrigger.activate() via the room's
+	#     shrine_used handler. Steps 7-10 call select_choice() directly, so this
+	#     is the only coverage for the wiring the player actually touches.
+	var room_btn: Node2D = room_scene.instantiate() as Node2D
+	add_child(room_btn)
+	var shrine_btn: ProphetShrine = room_btn.get_node("ProphetShrine") as ProphetShrine
+	var exit_btn: ExitTrigger = room_btn.get_node("ExitTrigger") as ExitTrigger
+	assert(shrine_btn != null and exit_btn != null, "Button-path room failed to expose shrine/exit")
+	assert(shrine_btn.btn_claim != null and shrine_btn.btn_take != null and shrine_btn.btn_share != null,
+		"Choice buttons failed to resolve — no choice can ever be pressed")
+
+	GameState.reset()
+	ChoiceLedger.reset()
+	var btn_health_before: int = GameState.max_health
+	shrine_btn.show_popup()
+	assert(popup_does_not_block_buttons(shrine_btn), "Popup should be visible before pressing")
+
+	shrine_btn.btn_claim.pressed.emit()
+
+	assert(ChoiceLedger.gold_threads == 1,
+		"BtnClaim press should log 1 gold thread, got %d" % ChoiceLedger.gold_threads)
+	assert(GameState.max_health == btn_health_before + 1,
+		"BtnClaim press should raise max_health by 1, got %d" % GameState.max_health)
+	assert(exit_btn.is_active, "ExitTrigger should activate after a real button press")
+	assert(exit_btn.visible, "ExitTrigger should become visible after a real button press")
+	print("✔ BtnClaim.pressed end-to-end: gold thread logged, max_health buffed, ExitTrigger active")
+
+	# 12. Every button maps to its own choice type (guards against a copy-paste
+	#     handler wiring two buttons to the same thread).
+	GameState.reset()
+	ChoiceLedger.reset()
+	var shrine_take: ProphetShrine = load("res://scenes/objects/prophet_shrine.tscn").instantiate() as ProphetShrine
+	add_child(shrine_take)
+	var regen_before_btn: float = GameState.spirit_regen_rate
+	shrine_take.btn_take.pressed.emit()
+	assert(ChoiceLedger.shadow_threads == 1 and ChoiceLedger.gold_threads == 0,
+		"BtnTake should log exactly one shadow thread")
+	assert(is_equal_approx(GameState.spirit_regen_rate, regen_before_btn + shrine_take.shadow_regen_buff),
+		"BtnTake should raise spirit_regen_rate")
+	shrine_take.queue_free()
+
+	GameState.reset()
+	ChoiceLedger.reset()
+	var shrine_share: ProphetShrine = load("res://scenes/objects/prophet_shrine.tscn").instantiate() as ProphetShrine
+	add_child(shrine_share)
+	var spirit_before_btn: float = GameState.max_spirit
+	shrine_share.btn_share.pressed.emit()
+	assert(ChoiceLedger.silver_threads == 1 and ChoiceLedger.gold_threads == 0,
+		"BtnShare should log exactly one silver thread")
+	assert(is_equal_approx(GameState.max_spirit, spirit_before_btn + shrine_share.silver_spirit_buff),
+		"BtnShare should raise max_spirit")
+	shrine_share.queue_free()
+	print("✔ BtnTake/BtnShare each map to their own choice type and buff")
+
 	print("--- ALL FRINGE ROOM 03 TESTS PASSED ---")
 	get_tree().quit(0)
+
+
+## True when the shrine's popup is showing (buttons are reachable to the player).
+func popup_does_not_block_buttons(shrine: ProphetShrine) -> bool:
+	var popup: CanvasLayer = shrine.get_node_or_null("ShrinePopup") as CanvasLayer
+	return popup != null and popup.visible

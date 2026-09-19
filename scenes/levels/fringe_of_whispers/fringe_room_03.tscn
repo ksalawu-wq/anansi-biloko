@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/levels/fringe_room_03.gd" id="1_q00ox"]
 [ext_resource type="Texture2D" path="res://assets/art/environment/fringe_tile.svg" id="2_c2isb"]
@@ -21,6 +21,9 @@ sources/0 = SubResource("TileSetAtlasSource_fcpkr")
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_cv3ov"]
 size = Vector2(64, 128)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_reverse_exit"]
+size = Vector2(32, 128)
 
 [sub_resource type="Gradient" id="Gradient_exit_light"]
 offsets = PackedFloat32Array(0, 1)
@@ -74,4 +77,18 @@ color = Color(0.788235, 0.588235, 0.172549, 1)
 energy = 1.5
 texture = SubResource("GradientTexture2D_exit_light")
 texture_scale = 2.0
+
+[node name="PlayerSpawnRight" type="Marker2D" parent="."]
+position = Vector2(1284, 512)
+
+[node name="ReverseExitTrigger" type="Area2D" parent="."]
+position = Vector2(48, 544)
+collision_layer = 0
+script = ExtResource("5_skxqf")
+target_scene_path = "res://scenes/levels/fringe_of_whispers/fringe_room_02.tscn"
+spawn_marker_name = "PlayerSpawnRight"
+spawn_facing = -1.0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ReverseExitTrigger"]
+shape = SubResource("RectangleShape2D_reverse_exit")
 

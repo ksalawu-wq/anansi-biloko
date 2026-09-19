@@ -490,6 +490,23 @@ Tasks:
     - Verify BellTripwire near exit alerts both Bell-Stalkers.
 ```
 
+> **Fix (2026-09-17) — room was not completable.**
+> The TileMap had been converted to the TileMapLayer form the rest of the
+> Fringe rooms do not use: the cells sat in a child `Layer0` node, on 4×
+> coordinates (floor at row 72, pillar at column 208), while the node the room's
+> own test reads — `TileMap` — held no layer data at all. The room's layout now
+> lives on the `TileMap` node as `layer_0/tile_data`, rebuilt from
+> `gen_room07.py`'s cell set (396 cells: ceiling row 0, side columns 0 and 63,
+> four-row floor 18–21, pillar columns 52–53 rows 6–17, ledge columns 54–62 rows
+> 6–7), matching every sibling room.
+>
+> Tasks 2/8's pillar spans floor to ceiling, which seals the ground route at
+> x=1664 — so the Story Thread and the exit above it were reachable only by
+> wall-crawling. Three `BridgePlatform` StaticBody2D steps (80×16, #4A3A26, at x =
+> 1280 / 1408 / 1536) now climb from the floor surface (y=576) to the ledge
+> (y=192) in 96px rises, well inside the ~138px jump, so the room completes
+> left-to-right on foot. The wall-crawl remains as a shortcut, not the only route.
+
 ---
 
 ### P2-20 — Room 8 (Fake Path Puzzle)

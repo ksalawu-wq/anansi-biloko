@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3 uid="uid://fringe_room_08_placeholder"]
+[gd_scene load_steps=10 format=3 uid="uid://fringe_room_08_placeholder"]
 
 [ext_resource type="Texture2D" path="res://assets/art/environment/fringe_tile.svg" id="1_tile"]
 [ext_resource type="PackedScene" path="res://scenes/objects/fake_path.tscn" id="2_fake"]
@@ -22,6 +22,9 @@ size = Vector2(80, 16)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_exit"]
 size = Vector2(64, 128)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_reverse_exit"]
+size = Vector2(32, 128)
 
 [node name="FringeRoom08" type="Node2D"]
 
@@ -149,3 +152,17 @@ target_scene_path = "res://scenes/levels/fringe_of_whispers/fringe_room_09.tscn"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="ExitTrigger"]
 shape = SubResource("RectangleShape2D_exit")
+
+[node name="PlayerSpawnRight" type="Marker2D" parent="."]
+position = Vector2(1864, 704)
+
+[node name="ReverseExitTrigger" type="Area2D" parent="."]
+position = Vector2(48, 736)
+collision_layer = 0
+script = ExtResource("4_exit")
+target_scene_path = "res://scenes/levels/fringe_of_whispers/fringe_room_07.tscn"
+spawn_marker_name = "PlayerSpawnRight"
+spawn_facing = -1.0
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ReverseExitTrigger"]
+shape = SubResource("RectangleShape2D_reverse_exit")

@@ -165,6 +165,42 @@ func _init() -> void:
 	exit_trigger.owner = root
 	exit_shape.owner = root
 
+	# 7. Backtracking arrival marker, used by the reverse exit in room 03: the
+	#    same height as the ExitTrigger (a spot the player's body already
+	#    reaches), 96px inboard so the 64px-wide exit box and the player's 28px
+	#    capsule never overlap. Lands on the exit-area floor (x = 50..58).
+	var player_spawn_right: Marker2D = Marker2D.new()
+	player_spawn_right.name = "PlayerSpawnRight"
+	player_spawn_right.position = exit_trigger.position + Vector2(-96, 0)
+	root.add_child(player_spawn_right)
+	player_spawn_right.owner = root
+
+	# 8. Reverse exit at the left edge, back to room 01. 32px wide and flush to
+	#    the x=0 wall face (px 32..64) so it clears the x=96 PlayerSpawn and
+	#    cannot fire on arrival — the player has to walk back into it.
+	var reverse_exit: Area2D = Area2D.new()
+	reverse_exit.name = "ReverseExitTrigger"
+	reverse_exit.collision_layer = 0
+	reverse_exit.collision_mask = 1
+	reverse_exit.position = Vector2(48, player_spawn.position.y)
+
+	var reverse_script: GDScript = load("res://scripts/levels/exit_trigger.gd")
+	reverse_exit.set_script(reverse_script)
+	reverse_exit.set("target_scene_path", "res://scenes/levels/fringe_of_whispers/fringe_room_01.tscn")
+	reverse_exit.set("spawn_marker_name", "PlayerSpawnRight")
+	reverse_exit.set("spawn_facing", -1.0)
+
+	var reverse_shape: CollisionShape2D = CollisionShape2D.new()
+	reverse_shape.name = "CollisionShape2D"
+	var reverse_box: RectangleShape2D = RectangleShape2D.new()
+	reverse_box.size = Vector2(32, 128)
+	reverse_shape.shape = reverse_box
+	reverse_exit.add_child(reverse_shape)
+
+	root.add_child(reverse_exit)
+	reverse_exit.owner = root
+	reverse_shape.owner = root
+
 	# Save scene
 	var scene: PackedScene = PackedScene.new()
 	scene.pack(root)

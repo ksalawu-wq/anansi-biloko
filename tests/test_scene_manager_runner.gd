@@ -64,5 +64,72 @@ func _ready() -> void:
 
 	spawn_scene.queue_free()
 
+	# 5. A recorded spawn intent picks the named marker over the default
+	#    "PlayerSpawn". This is the whole mechanism a reverse exit relies on —
+	#    without it the player always arrives at the left edge. travel_to() itself
+	#    is not called here because it performs a real scene change; the intent
+	#    fields it sets are exercised directly instead.
+	var right_scene: Node2D = Node2D.new()
+	right_scene.name = "RightMarkerTestScene"
+	var default_marker: Marker2D = Marker2D.new()
+	default_marker.name = "PlayerSpawn"
+	default_marker.position = Vector2(96.0, 320.0)
+	right_scene.add_child(default_marker)
+	var right_marker: Marker2D = Marker2D.new()
+	right_marker.name = "PlayerSpawnRight"
+	right_marker.position = Vector2(1000.0, 320.0)
+	right_scene.add_child(right_marker)
+	add_child(right_scene)
+
+	scene_manager.pending_spawn_marker = "PlayerSpawnRight"
+	scene_manager.pending_spawn_facing = -1.0
+	scene_manager._spawn_player_if_spawn_point_exists(right_scene)
+
+	var right_player: Node2D = null
+	for node: Node in get_tree().get_nodes_in_group("player"):
+		if right_scene.is_ancestor_of(node):
+			right_player = node as Node2D
+	assert(right_player != null, "Player should spawn when a named marker is requested")
+	assert(is_equal_approx(right_player.global_position.x, 1000.0),
+		"Player should spawn at PlayerSpawnRight (x=1000), got %f" % right_player.global_position.x)
+	assert(is_equal_approx(right_player.get("facing_direction"), -1.0),
+		"Player should arrive facing left, got %s" % str(right_player.get("facing_direction")))
+
+	# The intent is consumed by the very transition it was recorded for. A stale
+	# one would drag the *next* room's spawn to the right edge too.
+	assert(scene_manager.pending_spawn_marker == "",
+		"pending_spawn_marker should be cleared after spawning, got '%s'" % scene_manager.pending_spawn_marker)
+	assert(is_zero_approx(scene_manager.pending_spawn_facing),
+		"pending_spawn_facing should be cleared after spawning, got %f" % scene_manager.pending_spawn_facing)
+	print("✔ Recorded spawn intent picks the named marker, applies arrival facing, and is consumed")
+	right_scene.queue_free()
+
+	# 6. A requested marker the destination does not have must fall back to the
+	#    default rather than stranding the player with no spawn at all — and must
+	#    still clear the intent, so the miss cannot leak into the following room.
+	var miss_scene: Node2D = Node2D.new()
+	miss_scene.name = "MissingMarkerTestScene"
+	var miss_marker: Marker2D = Marker2D.new()
+	miss_marker.name = "PlayerSpawn"
+	miss_marker.position = Vector2(96.0, 320.0)
+	miss_scene.add_child(miss_marker)
+	add_child(miss_scene)
+
+	scene_manager.pending_spawn_marker = "PlayerSpawnRight"
+	scene_manager.pending_spawn_facing = -1.0
+	scene_manager._spawn_player_if_spawn_point_exists(miss_scene)
+
+	var miss_player: Node2D = null
+	for node: Node in get_tree().get_nodes_in_group("player"):
+		if miss_scene.is_ancestor_of(node):
+			miss_player = node as Node2D
+	assert(miss_player != null, "A missing named marker should still spawn at the default")
+	assert(is_equal_approx(miss_player.global_position.x, 96.0),
+		"Player should fall back to PlayerSpawn (x=96), got %f" % miss_player.global_position.x)
+	assert(scene_manager.pending_spawn_marker == "",
+		"A missed marker request must still clear the intent, got '%s'" % scene_manager.pending_spawn_marker)
+	print("✔ Missing named marker falls back to PlayerSpawn and still clears the intent")
+	miss_scene.queue_free()
+
 	print("--- ALL SCENE_MANAGER TESTS PASSED ---")
 	get_tree().quit(0)

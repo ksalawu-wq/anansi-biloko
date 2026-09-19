@@ -147,6 +147,29 @@ need to be the first thing any agent or contributor sees.
 Full TDD isn't worth it for feel-based systems; it is worth it for anything with
 a correct/incorrect answer. Split:
 
+**Running the suites.** Every automated suite is a scene in `/tests` named
+`test_<subject>_scene.tscn`, passed as a **positional** argument. The launch
+command lives in the terminal, never inside the runner — there is nothing in a
+suite to keep in sync with it:
+
+```
+& "C:\Users\ADMIN\Documents\Game\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe" --headless --path "C:\Users\ADMIN\Documents\Game\anansi-biloko" "res://tests/test_tolo_scene.tscn"
+```
+
+Three ways to get a blank run and mistake it for a pass:
+
+- **`--scene` is not a Godot 4 flag.** The scene to run is a positional argument.
+  However Godot handles the unknown flag, the suite does not run and prints no
+  test output. Grepping for `--scene` anywhere in this repo should return nothing.
+- **Use `..._console.exe`.** The plain `.exe` is GUI-subsystem, so its `print()`
+  never reaches the terminal — a fully passing suite looks like an empty screen.
+- **`assert()` halts the function, not the process.** A suite that fails partway
+  never reaches its `get_tree().quit(0)` and simply hangs. Ctrl+C, then read the
+  last line: each suite prints a `✔` per passing step, so the last one printed
+  names the step that failed.
+
+One suite per process — each ends by calling `quit(0)`.
+
 **Write automated tests for:**
 - `ChoiceLedger` ending resolution — one test per ending in `GDD.md` §5,
   including tie/edge cases (what happens at an exact Gold=Shadow boundary?

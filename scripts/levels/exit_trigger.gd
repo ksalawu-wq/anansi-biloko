@@ -35,8 +35,9 @@ func _ready() -> void:
 	# A reverse exit drops the player in beside the *forward* exit of the room
 	# they just re-entered, so firing on that initial overlap would fling them
 	# straight back. Hold the trigger inert until we can confirm the area is
-	# clear. Deferred (and one physics frame) because get_overlapping_bodies()
-	# stays empty until the area has been through a step.
+	# clear. Deferred, and then a couple of physics frames, because
+	# get_overlapping_bodies() stays empty until the area has been through a
+	# step — see _arm_when_clear() for why one frame is not enough.
 	_arm_when_clear.call_deferred()
 
 
@@ -56,6 +57,12 @@ func _on_body_exited(body: Node2D) -> void:
 ## Arms the trigger unless a player is already inside it. A player spawned
 ## inside arms it via _on_body_exited when they walk out.
 func _arm_when_clear() -> void:
+	# Two frames, not one. physics_frame is emitted *before* the step it belongs
+	# to, so a single await can resume before the physics server has ever stepped
+	# with this area in the space — get_overlapping_bodies() then answers
+	# "nothing" for a player standing right there, and the trigger arms into the
+	# very bounce loop this guard exists to prevent.
+	await get_tree().physics_frame
 	await get_tree().physics_frame
 	if not is_inside_tree():
 		return
@@ -63,6 +70,13 @@ func _arm_when_clear() -> void:
 
 
 func _has_player_inside() -> bool:
+	# get_overlapping_bodies() raises "Can't find overlapping bodies when
+	# monitoring is off" and returns nothing. An exit that starts deactivated
+	# (every way out of the boss arena) has monitoring off at load, so asking is
+	# both an error and a lie — with monitoring off this area cannot be holding
+	# anything, as far as anyone can tell.
+	if not monitoring:
+		return false
 	for body in get_overlapping_bodies():
 		if body.is_in_group("player"):
 			return true
@@ -86,6 +100,15 @@ func _travel() -> void:
 func activate() -> void:
 	is_active = true
 	_update_visual_state()
+	# Re-arm rather than trust _armed. Switching monitoring back on makes the
+	# physics server rediscover whatever is already in the area — and this is
+	# called at the exact moment the fight ends, when the player may well be
+	# standing on top of an exit (pressed against the arena's gate, or backed
+	# into the far corner). Without this, an exit lighting up underfoot would
+	# teleport them out of a room nobody asked them to leave. _arm_when_clear()
+	# clears the flag only while a player is inside; with the area empty it
+	# re-arms and behaves exactly as before.
+	_arm_when_clear.call_deferred()
 
 
 ## Deactivates the exit trigger.

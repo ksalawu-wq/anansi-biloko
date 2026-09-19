@@ -3,9 +3,8 @@ extends Area2D
 ## Arms the boss fight when the player steps into the bell clearing (GDD §8).
 ##
 ## One-way: the first player entry seals the arena, snuffs the entrance
-## FireflyPool and spawns Tolo; Tolo's death opens the gate and reveals the
-## exit. Both halves of the seal live here so the room scene carries no
-## controller script of its own.
+## FireflyPool and spawns Tolo; Tolo's death opens the gate and reveals both
+## exits — onward, and back to room 08.
 ##
 ## Tolo (P2-22) does not exist in this slice yet, so the spawn is guarded by
 ## ResourceLoader.exists(): the arena still seals, dims and opens its exit
@@ -24,9 +23,15 @@ const LIGHT_DIM_SECONDS := 1.0
 @export var boss_gate_path: NodePath
 @export var boss_spawn_path: NodePath
 @export var exit_trigger_path: NodePath
+## The way back to room 08. Unlike every other room's reverse exit this one waits
+## on the boss: the closed gate does not keep the player out of it (stopped at the
+## gate's face their capsule still reaches in), so an always-active trigger would
+## be a way out of a sealed arena.
+@export var reverse_exit_trigger_path: NodePath
 
 @onready var firefly_pool: FireflyPool = get_node_or_null(firefly_pool_path) as FireflyPool
 @onready var exit_trigger: ExitTrigger = get_node_or_null(exit_trigger_path) as ExitTrigger
+@onready var reverse_exit_trigger: ExitTrigger = get_node_or_null(reverse_exit_trigger_path) as ExitTrigger
 @onready var boss_spawn: Marker2D = get_node_or_null(boss_spawn_path) as Marker2D
 
 @onready var boss_gate: BossGate = get_node_or_null(boss_gate_path) as BossGate
@@ -40,9 +45,11 @@ var boss: Node = null
 func _ready() -> void:
 	if not body_entered.is_connected(_on_body_entered):
 		body_entered.connect(_on_body_entered)
-	# The way out stays dark until the guardian falls.
+	# The ways out stay dark until the guardian falls.
 	if exit_trigger:
 		exit_trigger.deactivate()
+	if reverse_exit_trigger:
+		reverse_exit_trigger.deactivate()
 
 
 func _on_body_entered(body: Node2D) -> void:
@@ -96,9 +103,12 @@ func _spawn_boss() -> void:
 
 # ── Fight end ────────────────────────────────────────────
 
-## Tolo falls: the gate opens and the way out becomes reachable.
+## Tolo falls: the gate opens and the ways out become reachable — onward to the
+## ending, and back the way the player came.
 func _on_tolo_defeated() -> void:
 	if boss_gate:
 		boss_gate.open()
 	if exit_trigger:
 		exit_trigger.activate()
+	if reverse_exit_trigger:
+		reverse_exit_trigger.activate()

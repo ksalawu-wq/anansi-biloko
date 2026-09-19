@@ -97,7 +97,41 @@ func _ready() -> void:
 	assert(exit.position.x > 1500.0, "ExitTrigger should be at right edge")
 	assert(exit.get("target_scene_path") == "res://scenes/levels/fringe_of_whispers/fringe_room_05.tscn",
 		"ExitTrigger target mismatch")
-	print("✔ ExitTrigger targeting fringe_room_05.tscn")
+
+	# Reachable, not merely present. Room 04 shipped with its corridor floor
+	# stopping at column 46 while the exit sat at column 56 — a 350px void, so
+	# the room could not be completed at all. "The exit exists and points
+	# somewhere" is not the same claim as "the player can walk into it", and only
+	# the first was being checked.
+	var ground_y: float = _ground_below(tile_map, exit.position)
+	assert(ground_y >= 0.0,
+		"ExitTrigger at %s floats over a void — the room cannot be completed" % str(exit.position))
+
+	# Floor under it is not quite enough: the trigger's box has to actually reach
+	# the space a player occupies while standing there, or they walk under it.
+	var exit_shape: CollisionShape2D = exit.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	assert(exit_shape != null and exit_shape.shape is RectangleShape2D,
+		"ExitTrigger needs a RectangleShape2D collider")
+	var half_height: float = (exit_shape.shape as RectangleShape2D).size.y / 2.0
+	assert(exit.position.y + half_height >= ground_y - 0.5,
+		"ExitTrigger's box stops at y=%.0f, above the floor at y=%.0f — a player standing there would not touch it"
+			% [exit.position.y + half_height, ground_y])
+	print("✔ ExitTrigger targeting fringe_room_05.tscn, standing on the corridor floor")
 
 	print("--- ALL FRINGE ROOM 04 TESTS PASSED ---")
 	get_tree().quit(0)
+
+
+## Topmost solid tile at or below a point, as a world y, or -1 when the column is
+## empty for MAX_GROUND_SCAN_ROWS. Same rule the backtracking suite applies to the
+## arrival markers.
+const MAX_GROUND_SCAN_ROWS: int = 20
+
+
+func _ground_below(tile_map: TileMap, point: Vector2) -> float:
+	var cell: Vector2i = tile_map.local_to_map(tile_map.to_local(point))
+	var tile_height: int = tile_map.tile_set.tile_size.y
+	for row: int in range(cell.y, cell.y + MAX_GROUND_SCAN_ROWS):
+		if tile_map.get_cell_source_id(0, Vector2i(cell.x, row)) != -1:
+			return float(row * tile_height)
+	return -1.0

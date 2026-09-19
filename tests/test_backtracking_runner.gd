@@ -1,6 +1,6 @@
 extends Node
 ## Verification tests for reverse (backtracking) exits across the Fringe of
-## Whispers — rooms 01..08.
+## Whispers — rooms 01..09.
 ##
 ## Every room already has its own runner covering the forward path. This suite
 ## covers the return trip: that each room carries the arrival marker the previous
@@ -8,11 +8,19 @@ extends Node
 ## and clear of the forward exit, that the reverse trigger is wired to the right
 ## room, and that the re-entry guard really does hold a trigger inert when a
 ## player is already standing inside it at load.
+##
+## Room 09 is the exception. It is a boss arena whose left edge is occupied by
+## BossGate, which seals on entry — and the gate alone does not keep the player
+## out of a trigger sitting behind it, because a player stopped against the gate's
+## face still overlaps it. So room 09's reverse exit waits on Tolo alongside the
+## forward one, and this suite checks that it opens when he falls rather than
+## letting the player walk out of a sealed fight.
 
-## Rooms 01..08. Room 09 is a boss arena sealed by BossGate, so it carries no
-## reverse exit by design and is deliberately absent here.
 const FIRST_ROOM: int = 1
-const LAST_ROOM: int = 8
+const LAST_ROOM: int = 9
+
+## The one room whose reverse exit is gated on the boss rather than always live.
+const BOSS_ARENA_ROOM: int = 9
 
 const ROOM_PATH_FORMAT: String = "res://scenes/levels/fringe_of_whispers/fringe_room_%02d.tscn"
 const PLAYER_SCENE_PATH: String = "res://scenes/characters/anansi.tscn"
@@ -28,6 +36,13 @@ const MAX_DROP_TO_GROUND: float = 160.0
 
 ## Rows to scan below a marker before concluding there is no floor under it.
 const MAX_GROUND_SCAN_ROWS: int = 20
+
+## Frames to give a trigger's deferred arming check before concluding anything.
+## Arming is a call_deferred that then awaits a physics frame, so whether it lands
+## before or after the test's own await depends on where the message queue is
+## flushed relative to the physics step. A fixed frame count is therefore a race;
+## wait on the state instead, with this as the ceiling.
+const ARM_SETTLE_FRAMES: int = 10
 
 ## Elbow room the player needs from any enemy at the moment they materialise at
 ## the arrival marker. Room 05 shipped a sentry parked 14px from the arrival x
@@ -99,7 +114,7 @@ func _verify_room(room_number: int, player_half: Vector2) -> void:
 	room.queue_free()
 
 
-## Rooms 02..08 carry a trigger home; room 01 has nowhere to go back to.
+## Rooms 02..09 carry a trigger home; room 01 has nowhere to go back to.
 func _verify_reverse_trigger(room: Node2D, room_number: int, arrival: Marker2D, player_half: Vector2) -> void:
 	var reverse: ExitTrigger = room.get_node_or_null(REVERSE_TRIGGER_NAME) as ExitTrigger
 	var forward_rect: Rect2 = _trigger_rect(room.get_node_or_null(FORWARD_TRIGGER_NAME) as ExitTrigger)
@@ -126,8 +141,15 @@ func _verify_reverse_trigger(room: Node2D, room_number: int, arrival: Marker2D, 
 	assert(is_equal_approx(reverse.spawn_facing, EXPECTED_ARRIVAL_FACING),
 		"Room %02d reverse exit spawn_facing is %f, expected %f"
 			% [room_number, reverse.spawn_facing, EXPECTED_ARRIVAL_FACING])
-	assert(reverse.is_active,
-		"Room %02d reverse exit must start active — only the forward exit waits on a choice" % room_number)
+	# Everywhere but the arena the way back is live from the start: only the
+	# forward exit waits on a narrative choice. The arena's waits on the boss.
+	if room_number == BOSS_ARENA_ROOM:
+		assert(not reverse.is_active,
+			"Room %02d reverse exit must wait on the boss — live from the start it is a way "
+				% room_number + "out of the sealed arena")
+	else:
+		assert(reverse.is_active,
+			"Room %02d reverse exit must start active — only the forward exit waits on a choice" % room_number)
 
 	# The room being travelled back to must actually have the marker being asked
 	# for. Without this the player silently falls back to the left edge and the
@@ -155,8 +177,55 @@ func _verify_reverse_trigger(room: Node2D, room_number: int, arrival: Marker2D, 
 		"Room %02d: a player spawning at %s %s lands inside %s %s"
 			% [room_number, SPAWN_MARKER_NAME, str(spawn.position), REVERSE_TRIGGER_NAME, str(reverse_rect)])
 
+	if room_number == BOSS_ARENA_ROOM:
+		_verify_boss_arena_reverse_exit(room, room_number, reverse, player_half)
+
 	print("✔ Room %02d: %s -> %s at %s, arrives %s facing left"
 		% [room_number, REVERSE_TRIGGER_NAME, expected_previous.get_file(), str(arrival.position), ARRIVAL_MARKER_NAME])
+
+
+## Room 09's reverse exit is the one that is not simply always on. Two things have
+## to hold: the boss gate must genuinely not be enough to keep the player away
+## from the trigger, and the trigger must open when Tolo falls.
+func _verify_boss_arena_reverse_exit(
+		room: Node2D, room_number: int, reverse: ExitTrigger, player_half: Vector2) -> void:
+	var gate: BossGate = room.get_node_or_null("BossGate") as BossGate
+	assert(gate != null, "Room %02d has no BossGate — nothing seals the arena" % room_number)
+	var entrance: BossEntranceTrigger = room.get_node_or_null("EntranceTrigger") as BossEntranceTrigger
+	assert(entrance != null, "Room %02d has no EntranceTrigger to open the way back" % room_number)
+	assert(entrance.reverse_exit_trigger != null,
+		"Room %02d EntranceTrigger is not wired to %s — it could never open it"
+			% [room_number, REVERSE_TRIGGER_NAME])
+
+	# Why this room cannot simply copy rooms 02-08. The player walking left is
+	# stopped by the closed gate, but a capsule is wider than the gap between the
+	# gate and the trigger, so their body still reaches in and fires it. If this
+	# ever stops being true the trigger could be made always-active — so say so
+	# here rather than let someone rediscover it.
+	var gate_rect: Rect2 = _gate_rect(gate)
+	assert(not gate_rect.size.is_zero_approx(), "Room %02d BossGate has no measurable collider" % room_number)
+	var stopped_at: Vector2 = Vector2(gate_rect.end.x + player_half.x, reverse.position.y)
+	var pressed_against_gate: Rect2 = Rect2(stopped_at - player_half, player_half * 2.0)
+	assert(pressed_against_gate.intersects(_trigger_rect(reverse)),
+		"Room %02d: a player stopped at the closed gate (%s) no longer reaches %s (%s) — the "
+			% [room_number, str(pressed_against_gate), REVERSE_TRIGGER_NAME, str(_trigger_rect(reverse))] +
+		"gate no longer hides it, so this trigger can be simplified to an always-active one")
+
+	# The gate starts open so the player can walk in; the trigger still must not be.
+	assert(not gate.is_closed, "Room %02d BossGate should start open so the player can enter" % room_number)
+
+	# Tolo falls.
+	entrance._on_tolo_defeated()
+
+	assert(not gate.is_closed, "Room %02d BossGate should open when Tolo falls" % room_number)
+	assert(reverse.is_active,
+		"Room %02d %s should open when Tolo falls, or the arena stays a dead end"
+			% [room_number, REVERSE_TRIGGER_NAME])
+	assert(reverse.monitoring,
+		"Room %02d %s is active but not monitoring — it would never notice the player"
+			% [room_number, REVERSE_TRIGGER_NAME])
+	print("✔ Room %02d: %s waits on Tolo, opens with the gate"
+		% [room_number, REVERSE_TRIGGER_NAME])
 
 
 ## A player materialising at the arrival marker needs real elbow room from every
@@ -266,9 +335,8 @@ func _test_reentry_guard() -> void:
 	# Case A: nobody inside at load -> arms itself and behaves normally.
 	var clear_trigger: ExitTrigger = _make_bare_trigger(Vector2(400.0, 400.0))
 	add_child(clear_trigger)
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	assert(clear_trigger._armed, "A trigger with nobody inside should arm itself on load")
+	var armed: bool = await _settle_arming(clear_trigger)
+	assert(armed, "A trigger with nobody inside should arm itself on load")
 	clear_trigger.queue_free()
 	await get_tree().process_frame
 
@@ -279,20 +347,32 @@ func _test_reentry_guard() -> void:
 	add_child(occupied)
 	var body: CharacterBody2D = _make_player_body(occupied_at)
 	add_child(body)
-	await get_tree().physics_frame
-	await get_tree().physics_frame
+	# Waiting here is the point, not a formality: asserting "not armed" after a
+	# couple of frames would also pass on a trigger that simply had not got round
+	# to arming yet. Give it every opportunity to arm, then insist it did not.
+	await _settle_arming(occupied)
 	assert(not occupied._armed,
 		"A trigger with a player already inside must not arm — that is the bounce-loop guard")
 
 	# Walking out arms it, making the next entry a deliberate one.
 	body.global_position = occupied_at + Vector2(0.0, 2000.0)
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	assert(occupied._armed, "Leaving the trigger should arm it for the next entry")
+	var rearmed: bool = await _settle_arming(occupied)
+	assert(rearmed, "Leaving the trigger should arm it for the next entry")
 
 	occupied.queue_free()
 	body.queue_free()
 	print("✔ Re-entry guard: a body already inside at load stays inert until it leaves and returns")
+
+
+## Waits for a trigger's deferred arming check to have run, returning whether it
+## ended up armed. Stops early the moment it arms, so a trigger that arms on the
+## first opportunity costs nothing.
+func _settle_arming(trigger: ExitTrigger) -> bool:
+	for _i: int in range(ARM_SETTLE_FRAMES):
+		if trigger._armed:
+			return true
+		await get_tree().physics_frame
+	return trigger._armed
 
 
 ## A minimal reverse-exit-shaped trigger, built by hand so the guard can be tested
@@ -360,6 +440,18 @@ func _trigger_rect(trigger: Area2D) -> Rect2:
 
 	var size: Vector2 = (shape_node.shape as RectangleShape2D).size
 	return Rect2(trigger.global_position - size / 2.0, size)
+
+
+## The span a gate blocks, read straight off its CollisionShape2D. Deliberately
+## not _collision_rect(): that skips disabled colliders, and an open gate — which
+## is the state room 09 loads in, and the one being measured here — is exactly
+## that. The blocker is real even while it is switched off.
+func _gate_rect(gate: BossGate) -> Rect2:
+	var collider: CollisionShape2D = gate.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	assert(collider != null, "%s has no CollisionShape2D" % gate.name)
+	assert(collider.shape is RectangleShape2D, "%s's collider is not a RectangleShape2D" % gate.name)
+	var size: Vector2 = (collider.shape as RectangleShape2D).size
+	return Rect2(gate.global_position + collider.position - size / 2.0, size)
 
 
 ## World y of the top edge of the first solid tile in the column under `point`, or

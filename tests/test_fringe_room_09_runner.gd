@@ -22,6 +22,7 @@ extends Node
 
 const ROOM_PATH := "res://scenes/levels/fringe_of_whispers/fringe_room_09.tscn"
 const END_SCENE := "res://scenes/levels/placeholder_end.tscn"
+const PREVIOUS_ROOM := "res://scenes/levels/fringe_of_whispers/fringe_room_08.tscn"
 const TOLO_SCENE := "res://scenes/characters/enemies/tolo.tscn"
 
 const TILE := 32
@@ -249,15 +250,20 @@ func _ready() -> void:
 	assert(trigger != null, "EntranceTrigger Area2D missing")
 	# The trigger's exported paths are checked by resolving them: a typo in the
 	# scene file would otherwise only show up at runtime, mid-fight.
+	# Resolved against the trigger, not the room: these paths are authored
+	# relative to the node that owns them (../FireflyPool means "my parent's
+	# FireflyPool"), so resolving them from the room root finds the room's
+	# *parent* instead and reports every one of them as missing.
 	var wired: Array[NodePath] = [
 		trigger.firefly_pool_path,
 		trigger.boss_gate_path,
 		trigger.boss_spawn_path,
 		trigger.exit_trigger_path,
+		trigger.reverse_exit_trigger_path,
 	]
 	for path: NodePath in wired:
 		assert(path != NodePath(), "EntranceTrigger has an unset path export")
-		assert(room.get_node_or_null(path) != null,
+		assert(trigger.get_node_or_null(path) != null,
 			"EntranceTrigger points at %s, which is not in the room" % str(path))
 
 	var exit_trigger: ExitTrigger = room.get_node_or_null("ExitTrigger") as ExitTrigger
@@ -267,7 +273,31 @@ func _ready() -> void:
 	assert(not exit_trigger.is_active, "The way out must stay dark until Tolo falls")
 	assert(not exit_trigger.visible, "A hidden exit should not be drawn")
 	assert(not exit_trigger.monitoring, "A hidden exit should not react to the player")
-	print("✔ BossGate open and dark, ExitTrigger hidden, EntranceTrigger wired to the room")
+
+	# The way back to room 08 waits on the same event, and for a reason: the
+	# closed gate does not keep the player out of it — stopped flat against the
+	# gate's face their capsule still reaches into the trigger — so a trigger
+	# live from the start would be a way out of the sealed arena mid-fight.
+	var reverse_exit: ExitTrigger = room.get_node_or_null("ReverseExitTrigger") as ExitTrigger
+	assert(reverse_exit != null, "ReverseExitTrigger missing")
+	assert(reverse_exit.target_scene_path == PREVIOUS_ROOM,
+		"ReverseExitTrigger target mismatch: %s" % reverse_exit.target_scene_path)
+	assert(reverse_exit.spawn_marker_name == "PlayerSpawnRight",
+		"ReverseExitTrigger should land the player at the right edge, got '%s'" % reverse_exit.spawn_marker_name)
+	assert(not reverse_exit.is_active, "The way back must stay shut until Tolo falls")
+	assert(not reverse_exit.monitoring, "A shut exit should not react to the player")
+
+	# And it must not be sitting on the default spawn, or the player would be
+	# thrown back towards the entrance the instant they walked in.
+	var reverse_shape: CollisionShape2D = reverse_exit.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	assert(reverse_shape != null and reverse_shape.shape is RectangleShape2D,
+		"ReverseExitTrigger needs a RectangleShape2D collider")
+	var reverse_size: Vector2 = (reverse_shape.shape as RectangleShape2D).size
+	var reverse_rect := Rect2(reverse_exit.position + reverse_shape.position - reverse_size / 2.0, reverse_size)
+	assert(not reverse_rect.has_point(spawn.position),
+		"PlayerSpawn %s sits inside the reverse exit %s — arriving in the arena would eject the player straight back out"
+			% [str(spawn.position), str(reverse_rect)])
+	print("✔ BossGate open and dark, both exits hidden, EntranceTrigger wired to the room")
 
 	# ── 9. Only the player arms the fight ────────────────────
 	trigger._on_body_entered(gate)
@@ -329,11 +359,13 @@ func _ready() -> void:
 	assert(exit_trigger.monitoring, "The armed exit should react to the player")
 	assert(gate.is_closed == false, "tolo_defeated should reopen the gate")
 	assert(not gate_visual.visible, "An open gate should not be drawn")
+	assert(reverse_exit.is_active, "tolo_defeated should open the way back to room 08 as well")
+	assert(reverse_exit.monitoring, "The opened way back should react to the player")
 
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	assert(gate_shape.disabled, "An open gate must stop blocking the entrance")
-	print("✔ tolo_defeated reopened the gate and revealed the exit")
+	print("✔ tolo_defeated reopened the gate and revealed both exits")
 
 	# ── 10. The way out actually leads somewhere ─────────────
 	var end_scene: PackedScene = load(END_SCENE)

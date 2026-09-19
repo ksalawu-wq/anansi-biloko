@@ -30,12 +30,23 @@ func _on_shrine_used(_choice_type: String) -> void:
 		var was_active: bool = exit_trigger.is_active
 		exit_trigger.activate()
 		var light: PointLight2D = exit_trigger.get_node_or_null("PointLight2D") as PointLight2D
-		print("[SHRINE-DBG] STEP 7 ExitTrigger is_active %s -> %s | visible=%s | monitoring=%s | light.enabled=%s" % [
+		print("[SHRINE-DBG] STEP 7 ExitTrigger is_active %s -> %s | visible=%s | monitoring=%s | armed=%s | light.enabled=%s" % [
 			was_active,
 			exit_trigger.is_active,
 			exit_trigger.visible,
 			exit_trigger.monitoring,
+			exit_trigger._armed,
 			light.enabled if light != null else "<no PointLight2D>",
 		])
+		# Active is not the same as usable. A trigger that never armed cannot fire
+		# until the player steps off it and back on, which reads in game as "the
+		# exit lit up but does nothing" — so say which of the two we are looking at.
+		if not exit_trigger.is_active or not exit_trigger.monitoring:
+			print("[SHRINE-DBG] STEP 7 verdict: NOT USABLE — the exit did not activate")
+		elif not exit_trigger._armed:
+			print("[SHRINE-DBG] STEP 7 verdict: ARMED PENDING — activates once no player is inside " +
+				"(one physics frame; expected in a headless test that never spawns the player)")
+		else:
+			print("[SHRINE-DBG] STEP 7 verdict: USABLE — the player can walk into this and leave the room")
 	else:
 		print("[SHRINE-DBG] STEP 7 FAILED: exit_trigger is null, nothing to activate")

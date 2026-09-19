@@ -101,6 +101,46 @@ func _debug_btn_state(btn: Button, handler: Callable) -> String:
 	return "ok/connected=%s" % btn.pressed.is_connected(handler)
 
 
+## DEBUG helper: the GameState fields a choice is *supposed* to move, and by how
+## much. Reading a five-field before/after dump to spot the one field that should
+## have moved is how a copy-paste bug between match arms survives a debug session.
+func _expected_buffs(choice_type: String) -> Dictionary:
+	match choice_type:
+		"gold":
+			return {"max_health": float(gold_health_buff), "health": float(gold_health_buff)}
+		"shadow":
+			return {"spirit_regen_rate": shadow_regen_buff}
+		"silver":
+			return {"max_spirit": silver_spirit_buff, "spirit": silver_spirit_buff}
+	return {}
+
+
+## DEBUG helper: every GameState field select_choice() can touch, or -1 when the
+## singleton failed to resolve.
+func _snapshot(game_state: Node, choice_ledger: Node) -> Dictionary:
+	return {
+		"max_health": game_state.max_health if game_state != null else -1,
+		"health": game_state.health if game_state != null else -1,
+		"spirit_regen_rate": game_state.spirit_regen_rate if game_state != null else -1.0,
+		"max_spirit": game_state.max_spirit if game_state != null else -1.0,
+		"spirit": game_state.spirit if game_state != null else -1.0,
+		"threads": choice_ledger.get_total_threads() if choice_ledger != null else -1,
+	}
+
+
+## DEBUG helper: per-type thread counts. A total alone cannot show that a "gold"
+## choice moved the shadow counter.
+func _thread_counts(choice_ledger: Node) -> Dictionary:
+	if choice_ledger == null:
+		return {"gold": -1, "shadow": -1, "silver": -1, "total": -1}
+	return {
+		"gold": choice_ledger.get_thread_count("gold"),
+		"shadow": choice_ledger.get_thread_count("shadow"),
+		"silver": choice_ledger.get_thread_count("silver"),
+		"total": choice_ledger.get_total_threads(),
+	}
+
+
 # ── Player Detection & Popup ──────────────────────────────
 
 func _on_body_entered(body: Node2D) -> void:
@@ -149,14 +189,17 @@ func select_choice(choice_type: String) -> void:
 
 	# DEBUG: snapshot before, so the after-print shows a real delta rather than
 	# just an absolute value we'd have to eyeball against a default.
-	var before: Dictionary = {
-		"max_health": game_state.max_health if game_state != null else -1,
-		"health": game_state.health if game_state != null else -1,
-		"spirit_regen_rate": game_state.spirit_regen_rate if game_state != null else -1.0,
-		"max_spirit": game_state.max_spirit if game_state != null else -1.0,
-		"spirit": game_state.spirit if game_state != null else -1.0,
-		"threads": choice_ledger.get_total_threads() if choice_ledger != null else -1,
-	}
+	var before: Dictionary = _snapshot(game_state, choice_ledger)
+	var threads_before: Dictionary = _thread_counts(choice_ledger)
+
+	# DEBUG: ChoiceLedger raises thread_added from inside add_choice(). A counter
+	# delta alone cannot distinguish "add_choice() ran" from "something else moved
+	# the counter", so listen at the source and report what the ledger itself says.
+	var ledger_events: Array[String] = []
+	var on_thread_added: Callable = func(t: String, total: int) -> void:
+		ledger_events.append("thread_added('%s', new_total=%d)" % [t, total])
+	if choice_ledger != null:
+		choice_ledger.connect("thread_added", on_thread_added, CONNECT_ONE_SHOT)
 
 	match choice_type:
 		"gold":
@@ -164,38 +207,54 @@ func select_choice(choice_type: String) -> void:
 				game_state.max_health += gold_health_buff
 				game_state.health += gold_health_buff
 			if choice_ledger != null:
+				print("[SHRINE-DBG] STEP 3 calling ChoiceLedger.add_choice(\"gold\")")
 				choice_ledger.add_choice("gold")
 		"shadow":
 			if game_state != null:
 				game_state.spirit_regen_rate += shadow_regen_buff
 			if choice_ledger != null:
+				print("[SHRINE-DBG] STEP 3 calling ChoiceLedger.add_choice(\"shadow\")")
 				choice_ledger.add_choice("shadow")
 		"silver":
 			if game_state != null:
 				game_state.max_spirit += silver_spirit_buff
 				game_state.spirit += silver_spirit_buff
 			if choice_ledger != null:
+				print("[SHRINE-DBG] STEP 3 calling ChoiceLedger.add_choice(\"silver\")")
 				choice_ledger.add_choice("silver")
 		_:
 			push_error("ProphetShrine: Invalid choice type '%s'." % choice_type)
 
-	# DEBUG: proves both add_choice() fired (threads delta) and the buff landed.
-	print("[SHRINE-DBG] STEP 3 threads %d -> %d" % [
-		before["threads"],
-		choice_ledger.get_total_threads() if choice_ledger != null else -1,
+	# DEBUG: proves add_choice() actually ran — the signal fires from inside it.
+	print("[SHRINE-DBG] STEP 3 add_choice -> %s" % (
+		"NO thread_added RECEIVED — add_choice() did not run" if ledger_events.is_empty()
+		else str(ledger_events)
+	))
+	var threads_after: Dictionary = _thread_counts(choice_ledger)
+	print("[SHRINE-DBG] STEP 3 ledger: gold %d->%d | shadow %d->%d | silver %d->%d | total %d->%d" % [
+		threads_before["gold"], threads_after["gold"],
+		threads_before["shadow"], threads_after["shadow"],
+		threads_before["silver"], threads_after["silver"],
+		threads_before["total"], threads_after["total"],
 	])
-	print("[SHRINE-DBG] STEP 4 GameState max_health %d -> %d | health %d -> %d | regen %.2f -> %.2f | max_spirit %.1f -> %.1f | spirit %.1f -> %.1f" % [
-		before["max_health"],
-		game_state.max_health if game_state != null else -1,
-		before["health"],
-		game_state.health if game_state != null else -1,
-		before["spirit_regen_rate"],
-		game_state.spirit_regen_rate if game_state != null else -1.0,
-		before["max_spirit"],
-		game_state.max_spirit if game_state != null else -1.0,
-		before["spirit"],
-		game_state.spirit if game_state != null else -1.0,
-	])
+
+	# DEBUG: check the fields this choice should have moved, and say so outright.
+	# A verdict per field is the point: the old dump printed all five whether or
+	# not they were supposed to change, so a wrong buff sat inside the noise.
+	var after: Dictionary = _snapshot(game_state, choice_ledger)
+	var expected: Dictionary = _expected_buffs(choice_type)
+	if expected.is_empty():
+		print("[SHRINE-DBG] STEP 4 no buff expected for choice '%s'" % choice_type)
+	for field: String in expected:
+		var delta: float = float(after[field]) - float(before[field])
+		print("[SHRINE-DBG] STEP 4 buff GameState.%s: %.1f -> %.1f (delta %.1f, expected %.1f) %s" % [
+			field,
+			float(before[field]),
+			float(after[field]),
+			delta,
+			float(expected[field]),
+			"APPLIED" if is_equal_approx(delta, float(expected[field])) else "WRONG OR MISSING",
+		])
 
 	# Disable the Area2D permanently so it cannot be triggered again
 	monitoring = false

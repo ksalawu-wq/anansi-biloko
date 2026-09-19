@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3 uid="uid://fringe_room_09_placeholder"]
+[gd_scene load_steps=13 format=3 uid="uid://fringe_room_09_placeholder"]
 
 [ext_resource type="Texture2D" path="res://assets/art/environment/fringe_tile.svg" id="1_tile"]
 [ext_resource type="Script" path="res://scripts/levels/boss_gate.gd" id="2_gate"]
@@ -26,6 +26,9 @@ size = Vector2(64, 128)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_exit"]
 size = Vector2(64, 128)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_reverse_exit"]
+size = Vector2(32, 128)
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_bell"]
 size = Vector2(20, 40)
@@ -67,6 +70,7 @@ firefly_pool_path = NodePath("../FireflyPool")
 boss_gate_path = NodePath("../BossGate")
 boss_spawn_path = NodePath("../BossSpawn")
 exit_trigger_path = NodePath("../ExitTrigger")
+reverse_exit_trigger_path = NodePath("../ReverseExitTrigger")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="EntranceTrigger"]
 shape = SubResource("RectangleShape2D_entrance")
@@ -203,3 +207,18 @@ is_active = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="ExitTrigger"]
 shape = SubResource("RectangleShape2D_exit")
+
+[node name="PlayerSpawnRight" type="Marker2D" parent="."]
+position = Vector2(1872, 992)
+
+[node name="ReverseExitTrigger" type="Area2D" parent="."]
+position = Vector2(48, 1024)
+collision_layer = 0
+script = ExtResource("4_exit")
+target_scene_path = "res://scenes/levels/fringe_of_whispers/fringe_room_08.tscn"
+spawn_marker_name = "PlayerSpawnRight"
+spawn_facing = -1.0
+is_active = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="ReverseExitTrigger"]
+shape = SubResource("RectangleShape2D_reverse_exit")

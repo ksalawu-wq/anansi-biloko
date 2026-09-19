@@ -20,7 +20,7 @@ const LEDGE_SURFACE_Y := 192.0
 
 const BRIDGE_W := 80.0
 const BRIDGE_H := 16.0
-const BRIDGE_COUNT := 3
+const BRIDGE_COUNT := 4
 ## #4A3A26 path brown (Art Bible §6), shared with Room 08's real platforms.
 const BRIDGE_COLOR := Color(0.29, 0.227, 0.149, 1)
 ## anansi_spider.gd: jump_velocity 520 against gravity 980 rises 520²/(2·980)
@@ -28,6 +28,12 @@ const BRIDGE_COLOR := Color(0.29, 0.227, 0.149, 1)
 const MAX_JUMP_RISE := 137.9
 ## Held back so the climb is comfortable rather than a frame-perfect input.
 const RISE_HEADROOM := 8.0
+## A step may not be further across than one platform is wide. Rise and gap are
+## not independent: the player spends the arc's spare height covering the gap,
+## so a 96px step is comfortable across 48px and frame-perfect across 88px. The
+## rise check alone once passed a hop that cleared the ledge by 14px — under two
+## frames of input at 60fps — which is the same as no bridge at all.
+const MAX_STEP_GAP := BRIDGE_W
 
 ## Left column of the pillar the climb has to clear.
 const PILLAR_LEFT_X := 52.0 * TILE
@@ -112,9 +118,10 @@ func _ready() -> void:
 				"The step from %s to %s is %.1fpx — beyond the %.1fpx jump" %
 				[below.name, step.name, rise, MAX_JUMP_RISE])
 			var edge_gap: float = (step.position.x - BRIDGE_W / 2.0) - (below.position.x + BRIDGE_W / 2.0)
-			assert(edge_gap <= MAX_JUMP_RISE,
-				"%s is %.1fpx across from %s — too far to cross in one jump" %
-				[step.name, edge_gap, below.name])
+			assert(edge_gap <= MAX_STEP_GAP,
+				"%s is %.1fpx across from %s — further than a platform is wide (%.0fpx), so the " %
+				[step.name, edge_gap, below.name, MAX_STEP_GAP] +
+				"arc is spent on distance and the step only clears by a frame or two")
 			print("  - %s -> %s: %.0fpx up, %.0fpx across" % [below.name, step.name, rise, edge_gap])
 
 	# Off the floor, and into the ledge: a bridge missing either end is scenery.
